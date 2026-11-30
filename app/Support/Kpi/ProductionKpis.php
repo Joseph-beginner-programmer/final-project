@@ -7,6 +7,7 @@ use App\Enums\ProductType;
 use App\Enums\SalesOrderStatus;
 use App\Enums\WorkOrderStatus;
 use App\Models\MaterialReturnItem;
+use App\Models\Product;
 use App\Models\ProductionFormula;
 use App\Models\ProductionReceipt;
 use App\Models\ProductionResult;
@@ -348,6 +349,26 @@ class ProductionKpis
             })
             ->filter(fn (array $row) => $row['items']->isNotEmpty())
             ->values();
+    }
+
+    /**
+     * @return array{items: Collection<int, Product>, total: int}
+     */
+    public static function finishedGoodsStock(int $limit = 8): array
+    {
+        $query = Product::query()
+            ->where('type', ProductType::FinishedGoods->value)
+            ->where('is_active', true);
+
+        $total = $query->count();
+
+        $items = (clone $query)
+            ->orderBy('current_stock')
+            ->orderBy('product_code')
+            ->take($limit)
+            ->get();
+
+        return ['items' => $items, 'total' => $total];
     }
 
     protected static function producibleUnits(ProductionFormula $formula): int

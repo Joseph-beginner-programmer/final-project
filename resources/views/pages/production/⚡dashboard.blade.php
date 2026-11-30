@@ -93,6 +93,12 @@ new #[Title('Production Dashboard')] class extends Component {
     }
 
     #[Computed]
+    public function finishedGoodsStock(): array
+    {
+        return ProductionKpis::finishedGoodsStock();
+    }
+
+    #[Computed]
     public function ongoing(): Collection
     {
         return OngoingWorkOrders::all(now());
@@ -281,6 +287,35 @@ new #[Title('Production Dashboard')] class extends Component {
                     </div>
                 @endforelse
             </div>
+        </div>
+
+        @php($fgStock = $this->finishedGoodsStock)
+        <div class="mt-6 motion-safe:animate-fade-slide-up" style="animation-delay: 65ms;">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300">{{ __('Finished goods stock') }}</h2>
+                    <p class="{{ $cardSub }}">{{ __('Lowest stock first, right now.') }}</p>
+                </div>
+                @can('sales.stock.view')
+                    <a href="{{ route('sales.stock.list') }}" wire:navigate class="shrink-0 text-xs font-medium text-accent hover:underline underline-offset-2">{{ __('View full catalog') }}</a>
+                @endcan
+            </div>
+            <div class="mt-3 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 divide-y divide-zinc-100 dark:divide-white/5">
+                @forelse ($fgStock['items'] as $product)
+                    <div wire:key="fg-stock-{{ $product->id }}" class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                        <span class="min-w-0 truncate">
+                            <span class="font-data text-[11px] text-accent">{{ $product->product_code }}</span>
+                            <span class="ms-1.5 text-zinc-700 dark:text-zinc-300">{{ $product->product_name }}</span>
+                        </span>
+                        <span class="shrink-0 font-data tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQty((string) $product->current_stock) }} <span class="text-xs font-normal text-zinc-400 dark:text-zinc-500">{{ $product->unit_of_measure }}</span></span>
+                    </div>
+                @empty
+                    <div class="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No active finished goods.') }}</div>
+                @endforelse
+            </div>
+            @if ($fgStock['total'] > count($fgStock['items']))
+                <p class="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __('Showing :shown of :total finished goods.', ['shown' => count($fgStock['items']), 'total' => $fgStock['total']]) }}</p>
+            @endif
         </div>
 
         @php($ongoing = $this->ongoing)
