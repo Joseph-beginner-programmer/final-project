@@ -107,6 +107,23 @@ class ReleaseWorkOrderAction
     /**
      * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
      */
+    public function preview(WorkOrder $workOrder): array
+    {
+        $materials = $workOrder->materials()->with('product')->get();
+
+        $rows = $materials->map(function ($material) {
+            $lots = $this->fifo->availableLots($material->product_id);
+            $value = $this->fifo->estimate($lots, (string) $material->quantity_planned);
+
+            return ['type' => $material->product->type, 'amount' => $value];
+        });
+
+        return self::journalPlan($rows);
+    }
+
+    /**
+     * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
+     */
     public static function journalPlan(iterable $rows): array
     {
         $grouped = InventoryAccounts::group($rows);

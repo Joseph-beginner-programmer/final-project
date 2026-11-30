@@ -260,9 +260,6 @@ new #[Title('Purchase Invoice')] class extends Component {
                                 <flux:input.group.prefix class="px-2 text-xs">Rp</flux:input.group.prefix>
                                 <flux:input size="sm" type="text" inputmode="decimal" input:class="text-right font-data tabular-nums" wire:model.live.debounce.400ms="prices.{{ $receipt->id }}" :loading="false" :aria-label="__('Invoice price')" />
                             </flux:input.group>
-                            @if (is_numeric($prices[$receipt->id] ?? null) && bccomp((string) $prices[$receipt->id], $poPrice, 2) !== 0)
-                                <p class="mt-1 text-right text-[10px] text-amber-700 dark:text-amber-400">{{ __('Differs from PO') }}</p>
-                            @endif
                             @error("prices.{$receipt->id}") <flux:error class="mt-1" :message="$message" /> @enderror
                         </td>
                         <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap font-medium text-zinc-900 dark:text-white">{{ $this->rupiah($line['amount']) }}</td>

@@ -57,6 +57,19 @@ new #[Title('Work Order Detail')] class extends Component {
         Flux::toast(variant: 'success', text: __('Work order cancelled.'));
     }
 
+    public function journalPlan(): ?array
+    {
+        if ($this->workOrder->status !== WorkOrderStatus::Draft) {
+            return null;
+        }
+
+        try {
+            return app(ReleaseWorkOrderAction::class)->preview($this->workOrder);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function release(): void
     {
         Gate::authorize('release', $this->workOrder);
@@ -354,6 +367,8 @@ new #[Title('Work Order Detail')] class extends Component {
                         <p class="mt-2 text-[11px] text-amber-700 dark:text-amber-400">{{ __('The release will be blocked until stock covers every planned material.') }}</p>
                     </div>
                 @endif
+
+                <x-journal-confirm :plan="$this->journalPlan()" />
 
                 <div class="flex justify-end gap-2">
                     <flux:modal.close>
