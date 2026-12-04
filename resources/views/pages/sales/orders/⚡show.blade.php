@@ -34,7 +34,7 @@ new #[Title('Sales Order')] class extends Component {
 
     protected function loadRelations(): void
     {
-        $this->salesOrder->load(['customer', 'salesperson', 'items.product', 'charges', 'deliveries.items', 'deliveries.salesInvoices', 'createdBy', 'confirmedBy', 'cancelledBy']);
+        $this->salesOrder->load(['customer', 'salesperson', 'items.product', 'deliveries.items', 'deliveries.salesInvoices', 'createdBy', 'confirmedBy', 'cancelledBy']);
         unset($this->lines, $this->incoming);
     }
 
@@ -249,10 +249,6 @@ new #[Title('Sales Order')] class extends Component {
                         <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Discount') }}@if (bccomp((string) $order->discount_percent, '0', 2) > 0) <span class="font-data tabular-nums">({{ $this->formatQuantity((string) $order->discount_percent) }}%)</span>@endif</dt>
                         <dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ bccomp((string) $order->discount_amount, '0', 2) > 0 ? '−'.$this->formatRupiah((string) $order->discount_amount) : '—' }}</dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Other charges') }}</dt>
-                        <dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $order->charges->isNotEmpty() ? $this->formatRupiah($order->chargesTotal()) : '—' }}</dd>
-                    </div>
                 </dl>
                 <p class="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __('Prices exclude tax — tax goes on the invoice.') }}</p>
             </div>
@@ -267,7 +263,6 @@ new #[Title('Sales Order')] class extends Component {
     <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 70ms;" x-data="{ tab: $wire.entangle('activeTab') }">
         <x-tab-bar :label="__('Order details')" :tabs="[
             'products' => ['label' => __('Products'), 'count' => $order->items->count()],
-            'charges' => ['label' => __('Other charges'), 'count' => $order->charges->count()],
             'deliveries' => ['label' => __('Deliveries'), 'count' => $order->deliveries->count()],
         ]" />
 
@@ -329,25 +324,6 @@ new #[Title('Sales Order')] class extends Component {
                 </tbody>
             </table>
         </div>
-        </div>
-
-        <div role="tabpanel" x-show="tab === 'charges'" x-cloak class="mt-4">
-            @if ($order->charges->isEmpty())
-                <div class="rounded-md border border-dashed border-zinc-200 dark:border-white/10 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No other charges.') }}</div>
-            @else
-                <div class="rounded-xl bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40 divide-y divide-zinc-100 dark:divide-white/5">
-                    @foreach ($order->charges as $charge)
-                        <div wire:key="charge-{{ $charge->id }}" class="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-                            <span class="text-zinc-800 dark:text-zinc-200">{{ $charge->description }}</span>
-                            <span class="font-data tabular-nums text-zinc-900 dark:text-white">{{ $this->formatRupiah((string) $charge->amount) }}</span>
-                        </div>
-                    @endforeach
-                    <div class="flex items-center justify-between gap-3 px-4 py-3 text-xs bg-zinc-50 dark:bg-white/5">
-                        <span class="font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{{ __('Total') }}</span>
-                        <span class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatRupiah($order->chargesTotal()) }}</span>
-                    </div>
-                </div>
-            @endif
         </div>
 
         <div role="tabpanel" x-show="tab === 'deliveries'" x-cloak class="mt-4">

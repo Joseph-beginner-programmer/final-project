@@ -30,7 +30,7 @@ class PostPurchaseInvoiceAction
                 throw new InvalidPurchaseInvoiceException(InvalidPurchaseInvoiceException::ALREADY_INVOICED, $other->internal_number);
             }
 
-            $invoice->load(['charges', 'supplier']);
+            $invoice->load('supplier');
 
             $lines = array_map(fn (array $line) => [
                 'account_id' => $line['account_id'] ?? AccountResolver::forRole($line['role'])->id,
@@ -66,9 +66,6 @@ class PostPurchaseInvoiceAction
         $lines = [
             ['role' => AccountSystemRole::GoodsReceivedNotInvoiced, 'account_id' => null, 'debit' => (string) $invoice->receipt_value, 'credit' => '0'],
         ];
-        foreach ($invoice->charges as $charge) {
-            $lines[] = ['role' => null, 'account_id' => $charge->account_id, 'debit' => (string) $charge->amount, 'credit' => '0'];
-        }
         if (bccomp((string) $invoice->tax_amount, '0', 2) > 0) {
             $lines[] = ['role' => AccountSystemRole::VatIn, 'account_id' => null, 'debit' => (string) $invoice->tax_amount, 'credit' => '0'];
         }

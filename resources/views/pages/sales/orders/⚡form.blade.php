@@ -52,10 +52,6 @@ new #[Title('Sales Order')] class extends Component {
 
     public array $items = [];
 
-    public array $charges = [];
-
-    public string $activeTab = 'products';
-
     public function mount(?SalesOrder $salesOrder = null): void
     {
         if ($salesOrder?->exists) {
@@ -77,10 +73,6 @@ new #[Title('Sales Order')] class extends Component {
                 'quantity' => $this->formatQuantity((string) $item->quantity_ordered),
                 'unit_price' => bcadd((string) $item->unit_price, '0', 0),
             ])->all();
-            $this->charges = $salesOrder->charges->map(fn ($charge) => [
-                'description' => $charge->description,
-                'amount' => bcadd((string) $charge->amount, '0', 0),
-            ])->all();
 
             return;
         }
@@ -100,18 +92,6 @@ new #[Title('Sales Order')] class extends Component {
     {
         unset($this->items[$index]);
         $this->items = array_values($this->items);
-    }
-
-    public function addChargeRow(): void
-    {
-        $this->charges[] = ['description' => '', 'amount' => ''];
-        $this->activeTab = 'charges';
-    }
-
-    public function removeChargeRow(int $index): void
-    {
-        unset($this->charges[$index]);
-        $this->charges = array_values($this->charges);
     }
 
     public function updatedCustomerId(mixed $value): void
@@ -254,12 +234,6 @@ new #[Title('Sales Order')] class extends Component {
     }
 
     #[Computed]
-    public function chargesTotal(): string
-    {
-        return collect($this->charges)->reduce(fn (string $carry, array $charge) => bcadd($carry, is_numeric($charge['amount'] ?? null) ? (string) $charge['amount'] : '0', 2), '0');
-    }
-
-    #[Computed]
     public function discountPercentValue(): string
     {
         return is_numeric($this->discountPercent) ? (string) $this->discountPercent : '0';
@@ -274,7 +248,7 @@ new #[Title('Sales Order')] class extends Component {
     #[Computed]
     public function total(): string
     {
-        return bcadd(bcsub($this->itemsSubtotal, $this->discount, 2), $this->chargesTotal, 2);
+        return bcsub($this->itemsSubtotal, $this->discount, 2);
     }
 
     public function formatQuantity(string $quantity): string
@@ -308,8 +282,6 @@ new #[Title('Sales Order')] class extends Component {
             'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_price' => ['required', 'numeric', 'gt:0'],
-            'charges.*.description' => ['required', 'string', 'max:255'],
-            'charges.*.amount' => ['required', 'numeric', 'gt:0'],
         ];
     }
 
@@ -336,8 +308,6 @@ new #[Title('Sales Order')] class extends Component {
             'items.*.product_id' => __('Product'),
             'items.*.quantity' => __('Qty'),
             'items.*.unit_price' => __('Selling Price'),
-            'charges.*.description' => __('Description'),
-            'charges.*.amount' => __('Amount'),
         ];
     }
 
@@ -347,7 +317,6 @@ new #[Title('Sales Order')] class extends Component {
         $order ? Gate::authorize('update', $order) : Gate::authorize('create', SalesOrder::class);
 
         $this->items = array_values(array_filter($this->items, fn (array $row) => filled($row['product_id']) || filled($row['quantity'])));
-        $this->charges = array_values(array_filter($this->charges, fn (array $row) => filled($row['description']) || filled($row['amount'])));
 
         try {
             $this->validate();
@@ -355,9 +324,6 @@ new #[Title('Sales Order')] class extends Component {
             if ($this->items === []) {
                 $this->addItemRow();
             }
-            $keys = array_keys($e->errors());
-            $chargeErrorsOnly = $keys !== [] && collect($keys)->every(fn ($key) => str_starts_with($key, 'charges.'));
-            $this->activeTab = $chargeErrorsOnly ? 'charges' : (collect($keys)->contains(fn ($key) => str_starts_with($key, 'items')) ? 'products' : $this->activeTab);
             Flux::toast(variant: 'danger', text: __('Please fix the highlighted fields before submitting.'));
             throw $e;
         }
@@ -374,10 +340,6 @@ new #[Title('Sales Order')] class extends Component {
                 'unitPrice' => (string) $row['unit_price'],
             ])->all(),
             discountPercent: $this->discountPercentValue,
-            charges: collect($this->charges)->map(fn (array $row) => [
-                'description' => (string) $row['description'],
-                'amount' => (string) $row['amount'],
-            ])->all(),
             notes: $this->notes,
             deliveryAddress: $this->deliveryAddress,
             contactPerson: $this->contactPerson,
@@ -507,10 +469,6 @@ new #[Title('Sales Order')] class extends Component {
                         @endif
                         @error('discountPercent') <flux:error class="mt-1 text-right" :message="$message" /> @enderror
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Other charges') }}</dt>
-                        <dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->formatRupiah($this->chargesTotal) }}</dd>
-                    </div>
                 </dl>
                 <p class="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __('Prices exclude tax — tax goes on the invoice.') }}</p>
             </div>
@@ -522,21 +480,15 @@ new #[Title('Sales Order')] class extends Component {
         </div>
     </div>
 
-    <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 70ms;" x-data="{ tab: $wire.entangle('activeTab') }">
-        @php($itemErrors = collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'items')))
-        @php($chargeErrors = collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'charges')))
+    <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 70ms;">
         <div class="flex items-end justify-between gap-3">
-            <x-tab-bar class="flex-1" :label="__('Order lines')" :tabs="[
-                'products' => ['label' => __('Products'), 'count' => count($items), 'error' => $itemErrors],
-                'charges' => ['label' => __('Other charges'), 'count' => count($charges), 'error' => $chargeErrors],
-            ]" />
+            <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300">{{ __('Products') }}</h2>
             <div class="pb-1.5">
-                <flux:button size="sm" variant="ghost" icon="plus" x-show="tab === 'products'" wire:click="addItemRow" class="active:scale-[0.95]">{{ __('Add Row') }}</flux:button>
-                <flux:button size="sm" variant="ghost" icon="plus" x-show="tab === 'charges'" x-cloak wire:click="addChargeRow" class="active:scale-[0.95]">{{ __('Add charge') }}</flux:button>
+                <flux:button size="sm" variant="ghost" icon="plus" wire:click="addItemRow" class="active:scale-[0.95]">{{ __('Add Row') }}</flux:button>
             </div>
         </div>
 
-        <div role="tabpanel" x-show="tab === 'products'" class="mt-4">
+        <div class="mt-4">
             <div class="@container rounded-xl bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40">
                 <div class="hidden @3xl:grid grid-cols-[minmax(0,1fr)_7rem_9rem_8.5rem_2rem] gap-x-3 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-white/5 border-b border-zinc-200 dark:border-white/10 rounded-t-xl">
                     <span>{{ __('Product') }}</span>
@@ -667,41 +619,6 @@ new #[Title('Sales Order')] class extends Component {
             @error('items') <flux:error class="mt-2" :message="$message" /> @enderror
         </div>
 
-        <div role="tabpanel" x-show="tab === 'charges'" x-cloak class="mt-4">
-            @if ($charges === [])
-                <div class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-zinc-200 dark:border-white/10 py-10 text-center">
-                    <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('No other charges — add one for e.g. shipping or packing.') }}</p>
-                    <flux:button size="sm" variant="filled" icon="plus" wire:click="addChargeRow" class="active:scale-[0.95]">{{ __('Add charge') }}</flux:button>
-                </div>
-            @else
-                <div class="rounded-xl bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40">
-                    <div class="hidden sm:grid grid-cols-[minmax(0,1fr)_11rem_2rem] gap-x-3 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-white/5 border-b border-zinc-200 dark:border-white/10 rounded-t-xl">
-                        <span>{{ __('Description') }}</span>
-                        <span class="text-right">{{ __('Amount') }}</span>
-                        <span></span>
-                    </div>
-                    @foreach ($charges as $index => $charge)
-                        <div wire:key="charge-{{ $index }}" class="grid grid-cols-[minmax(0,1fr)_2rem] sm:grid-cols-[minmax(0,1fr)_11rem_2rem] gap-x-3 gap-y-2 items-start px-4 py-3 border-b border-zinc-100 dark:border-white/5 last:border-0">
-                            <div class="min-w-0">
-                                <flux:input size="sm" wire:model="charges.{{ $index }}.description" :placeholder="__('e.g. Shipping, Packing')" :aria-label="__('Description')" />
-                                @error("charges.$index.description") <flux:error class="mt-1" :message="$message" /> @enderror
-                            </div>
-                            <div class="col-span-2 row-start-2 sm:col-span-1 sm:row-start-1 sm:col-start-2">
-                                <flux:input.group>
-                                    <flux:input.group.prefix class="px-2 text-xs">Rp</flux:input.group.prefix>
-                                    <flux:input size="sm" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="0" input:class="text-right font-data tabular-nums" :loading="false"
-                                        wire:model.live.debounce.400ms="charges.{{ $index }}.amount" :aria-label="__('Amount')" />
-                                </flux:input.group>
-                                @error("charges.$index.amount") <flux:error class="mt-1" :message="$message" /> @enderror
-                            </div>
-                            <div class="col-start-2 row-start-1 sm:col-start-3 flex justify-end">
-                                <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeChargeRow({{ $index }})" :aria-label="__('Remove')" class="text-zinc-400 hover:text-red-600 dark:hover:text-red-400 active:scale-[0.95]" />
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-        </div>
     </div>
     <flux:modal name="stock-sources" class="w-full max-w-xl">
         @if ($sources = $this->sourcesProduct)

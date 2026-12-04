@@ -6,7 +6,6 @@ use App\Actions\Purchasing\ReceivePurchaseOrderAction;
 use App\DTO\Purchasing\ReceivePurchaseOrderBatchData;
 use App\DTO\Purchasing\ReceivePurchaseOrderData;
 use App\Exceptions\PurchaseOrderReceiptBatchRequiresItemsException;
-use App\Exceptions\PurchaseOrderReceiptBatchRequiresAttachmentException;
 use App\Models\PurchaseOrderReceiptBatch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,15 +23,10 @@ class ReceivePurchaseOrderBatchService
                 throw new PurchaseOrderReceiptBatchRequiresItemsException();
             }
 
-            if (blank($data->attachmentPath)) {
-                throw new PurchaseOrderReceiptBatchRequiresAttachmentException();
-            }
-
             $batch = new PurchaseOrderReceiptBatch([
                 'purchase_order_id' => $data->purchaseOrderId,
                 'received_by' => $data->receivedBy,
                 'received_at' => now(),
-                'attachment_path' => $data->attachmentPath,
             ]);
             $batch->receipt_number = (string) Str::uuid();
             $batch->save();

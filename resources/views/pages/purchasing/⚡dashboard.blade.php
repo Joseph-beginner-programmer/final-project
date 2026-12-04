@@ -84,37 +84,6 @@ new #[Title('Purchasing Dashboard')] class extends Component {
         return $this->kpis->supplierTotals();
     }
 
-    #[Computed]
-    public function seriesSuppliers(): Collection
-    {
-        return $this->kpis->seriesSuppliers()->values()->map(fn ($s, $i) => [...$s, 'slot' => $i + 1]);
-    }
-
-    #[Computed]
-    public function spendTrend(): array
-    {
-        $data = $this->kpis->spendTrend($this->seriesSuppliers);
-        $slots = $this->seriesSuppliers->pluck('slot', 'id');
-
-        return [
-            'labels' => $data['months'],
-            'overall' => $data['overall'],
-            'series' => collect($data['series'])->map(fn ($s) => [...$s, 'slot' => $slots[$s['id']] ?? PurchasingKpis::MAX_SUPPLIER_SERIES + 1])->all(),
-        ];
-    }
-
-    #[Computed]
-    public function onTimeDelivery(): Collection
-    {
-        return $this->kpis->onTimeDelivery();
-    }
-
-    #[Computed]
-    public function priceVariance(): Collection
-    {
-        return $this->kpis->priceVariance();
-    }
-
     public function formatRupiah(string|float $amount): string
     {
         $prefix = (float) $amount < 0 ? '−Rp ' : 'Rp ';
@@ -153,15 +122,9 @@ new #[Title('Purchasing Dashboard')] class extends Component {
     }
 </style>
 
-@php($card = 'rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-sm shadow-zinc-900/5 dark:shadow-none')
-@php($cardTitle = 'text-sm font-semibold text-zinc-900 dark:text-white')
 @php($cardSub = 'mt-0.5 text-xs text-zinc-500 dark:text-zinc-400')
 @php($tileLabel = 'min-h-8 text-xs font-medium leading-4 text-zinc-500 dark:text-zinc-400')
 @php($tileNote = 'mt-1 text-xs leading-4 text-zinc-500 dark:text-zinc-400')
-@php($th = 'py-1.5 px-2 text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400')
-@php($td = 'py-1.5 px-2 text-zinc-700 dark:text-zinc-300')
-@php($tdNum = 'py-1.5 px-2 text-right tabular-nums text-zinc-800 dark:text-zinc-200 whitespace-nowrap')
-@php($key = $period)
 
 <section class="viz-root w-full max-w-6xl mx-auto">
     <div class="flex flex-wrap items-start justify-between gap-4 motion-safe:animate-fade-slide-up">
@@ -320,97 +283,5 @@ new #[Title('Purchasing Dashboard')] class extends Component {
             </div>
         </div>
 
-        <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 80ms;">
-            @php($trend = $this->spendTrend)
-            <div wire:key="spend-{{ $key }}" class="{{ $card }} min-w-0" x-data="{ table: false }">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="{{ $cardTitle }}">{{ __('Spend trend, last 6 months') }}</h2>
-                        <p class="{{ $cardSub }}">{{ __('All suppliers; click a supplier to isolate it.') }}</p>
-                    </div>
-                    <button type="button" class="shrink-0 text-xs font-medium text-accent hover:underline underline-offset-2 cursor-pointer" x-on:click="table = ! table" x-text="table ? @js(__('Show chart')) : @js(__('Show table'))"></button>
-                </div>
-                <div wire:ignore x-data="lineTrend(@js([...$trend, 'isolatable' => true, 'format' => 'rupiah', 'axisFormat' => 'compactRupiah', 'overallLabel' => __('All suppliers'), 'ariaLabel' => __('Spend trend, last 6 months')]))">
-                    <div x-show="! table" class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-                        <span class="inline-flex items-center gap-1.5 text-xs text-zinc-700 dark:text-zinc-300"><span class="h-0.5 w-3.5 rounded-full" style="background: var(--viz-ink-secondary)"></span>{{ __('All suppliers') }}</span>
-                        <template x-for="s in config.series" :key="s.id">
-                            <button type="button" x-on:click="toggle(s.id)" :aria-pressed="isolated === s.id" class="inline-flex items-center gap-1.5 text-xs cursor-pointer transition-opacity" :class="isolated === s.id ? '' : 'opacity-50'">
-                                <span class="h-0.5 w-3.5 rounded-full" :style="`background: var(--series-${s.slot})`"></span>
-                                <span class="text-zinc-700 dark:text-zinc-300" x-text="s.name"></span>
-                            </button>
-                        </template>
-                    </div>
-                    <div x-show="! table" x-ref="frame" class="relative mt-2 w-full">
-                        <svg x-ref="svg" class="block" height="240" role="group" aria-label="{{ __('Spend trend, last 6 months') }}"></svg>
-                        <x-chart-tooltip />
-                    </div>
-                </div>
-                <div x-show="table" x-cloak class="mt-3 overflow-x-auto">
-                    <table class="w-full text-xs">
-                        <thead><tr class="border-b border-zinc-200 dark:border-white/10"><th class="{{ $th }}">{{ __('Supplier') }}</th>@foreach ($trend['labels'] as $label)<th class="{{ $th }} text-right">{{ $label }}</th>@endforeach</tr></thead>
-                        <tbody>
-                            <tr class="border-b border-zinc-100 dark:border-white/5"><td class="{{ $td }} font-medium">{{ __('All suppliers') }}</td>@foreach ($trend['overall'] as $v)<td class="{{ $tdNum }}">{{ $this->formatRupiah($v) }}</td>@endforeach</tr>
-                            @foreach ($trend['series'] as $s)
-                                <tr class="border-b border-zinc-100 dark:border-white/5"><td class="{{ $td }}">{{ $s['name'] }}</td>@foreach ($s['values'] as $v)<td class="{{ $tdNum }}">{{ $this->formatRupiah($v) }}</td>@endforeach</tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 motion-safe:animate-fade-slide-up" style="animation-delay: 100ms;">
-            <div class="{{ $card }} min-w-0">
-                <h2 class="{{ $cardTitle }}">{{ __('On-time delivery, per supplier') }}</h2>
-                <p class="{{ $cardSub }}">{{ __('Receipts this period vs. the PO\'s expected delivery date.') }}</p>
-                <div class="mt-4 space-y-4">
-                    @forelse ($this->onTimeDelivery as $row)
-                        <div>
-                            <div class="flex items-baseline justify-between gap-3 text-xs">
-                                <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ $row['name'] }}</span>
-                                <span class="font-semibold text-zinc-900 dark:text-white">{{ $this->formatPercent($row['rate']) }}</span>
-                            </div>
-                            <div class="mt-1.5 h-2 rounded-full overflow-hidden" style="background: var(--meter-track)" role="img" aria-label="{{ $row['name'] }} {{ $this->formatPercent($row['rate']) }}">
-                                <div class="h-full rounded-full" style="width: {{ min(100, $row['rate'] ?? 0) }}%; background: {{ ($row['rate'] ?? 0) < 80 ? 'var(--status-warning)' : 'var(--meter-fill)' }}"></div>
-                            </div>
-                            <p class="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __(':on of :total deliveries on time', ['on' => $row['on_time'], 'total' => $row['batches']]) }}</p>
-                        </div>
-                    @empty
-                        <p class="py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No deliveries received in this period.') }}</p>
-                    @endforelse
-                </div>
-            </div>
-
-            <div class="{{ $card }} min-w-0">
-                <h2 class="{{ $cardTitle }}">{{ __('Price variance, per supplier') }}</h2>
-                <p class="{{ $cardSub }}">{{ __('Invoiced price vs. the lot value at receipt (Selisih Harga Pembelian).') }}</p>
-                <div class="mt-3 overflow-x-auto">
-                    <table class="w-full text-xs">
-                        <thead>
-                            <tr class="border-b border-zinc-200 dark:border-white/10">
-                                <th class="{{ $th }}">{{ __('Supplier') }}</th>
-                                <th class="{{ $th }} text-right">{{ __('Variance') }}</th>
-                                <th class="{{ $th }} text-right">{{ __('Rate') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($this->priceVariance as $row)
-                                <tr class="border-b border-zinc-100 dark:border-white/5 last:border-0">
-                                    <td class="{{ $td }}">{{ $row['name'] }}</td>
-                                    <td class="{{ $tdNum }} font-semibold {{ (float) $row['variance'] > 0 ? 'text-red-700 dark:text-red-400' : ((float) $row['variance'] < 0 ? 'text-green-700 dark:text-green-400' : '') }}">{{ (float) $row['variance'] > 0 ? '+' : '' }}{{ $this->formatRupiah($row['variance']) }}</td>
-                                    <td class="{{ $tdNum }}">{{ $this->formatPercent($row['rate']) }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="3" class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No invoices posted in this period.') }}</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                <p class="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __('Positive = invoiced above the receipt lot value; negative = invoiced below.') }}</p>
-                @can('reports.purchasing')
-                    <a href="{{ route('purchasing.reports.price-variance') }}" wire:navigate class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline underline-offset-2">{{ __('Open full report') }}</a>
-                @endcan
-            </div>
-        </div>
     </div>
 </section>

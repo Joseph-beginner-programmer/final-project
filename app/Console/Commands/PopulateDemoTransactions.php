@@ -105,8 +105,6 @@ class PopulateDemoTransactions extends Command
 
     protected Carbon $rangeStart;
 
-    protected string $attachmentPath = 'purchase-order-receipts/demo-surat-jalan.pdf';
-
     protected int $skipped = 0;
 
     public function handle(): int
@@ -128,8 +126,6 @@ class PopulateDemoTransactions extends Command
 
             return self::SUCCESS;
         }
-
-        \Illuminate\Support\Facades\Storage::disk('local')->put($this->attachmentPath, "%PDF-1.4\n% demo surat jalan\n");
 
         $before = $this->counts();
         mt_srand(2026);
@@ -443,7 +439,6 @@ class PopulateDemoTransactions extends Command
                         'purchaseOrderItemId' => $item->id,
                         'quantityReceived' => $this->decimal(max(0, (float) $item->quantity_ordered - (float) $item->quantity_received)),
                     ])->all(),
-                    attachmentPath: $this->attachmentPath,
                 ));
                 $supplierId = $po->supplier_id;
                 $this->at($day->copy()->addDays(2), fn () => $this->invoicePurchase($batch->id, $supplierId));

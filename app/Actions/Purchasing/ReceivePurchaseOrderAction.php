@@ -34,8 +34,6 @@ class ReceivePurchaseOrderAction
                 'purchase_order_receipt_batch_id' => $data->purchaseOrderReceiptBatchId
             ]);
 
-            $landedUnitCost = $poItem->landedUnitCost();
-
             $lot = InventoryLot::create([
                 'lot_number' => (string) Str::uuid(),
                 'product_id' => $poItem->product->id,
@@ -43,7 +41,7 @@ class ReceivePurchaseOrderAction
                 'source_id' => $receipt->id,
                 'quantity_initial' => $data->quantityReceived,
                 'quantity_remaining' => $data->quantityReceived,
-                'unit_cost' => bcadd($landedUnitCost, '0.005', 2),
+                'unit_cost' => bcadd((string) $poItem->unit_price, '0.005', 2),
                 'value_remaining' => self::receiptValue($poItem, $data->quantityReceived),
                 'received_at' => now(),
             ]);
@@ -89,13 +87,9 @@ class ReceivePurchaseOrderAction
 
     public static function receiptValue(PurchaseOrderItem $poItem, string $quantity): string
     {
-        return bcadd(bcmul($quantity, $poItem->landedUnitCost(), 6), '0.005', 2);
+        return bcadd(bcmul($quantity, (string) $poItem->unit_price, 6), '0.005', 2);
     }
 
-    /**
-     * @param  array<int, string>  $quantities
-     * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
-     */
     public static function preview(array $quantities): array
     {
         $rows = [];
@@ -109,10 +103,6 @@ class ReceivePurchaseOrderAction
         return $rows === [] ? [] : self::journalPlan($rows);
     }
 
-    /**
-     * @param  iterable<array{type: \App\Enums\ProductType, amount: string}>  $rows
-     * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
-     */
     public static function journalPlan(iterable $rows): array
     {
         $grouped = \App\Support\InventoryAccounts::group($rows);

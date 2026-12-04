@@ -63,7 +63,7 @@ new #[Title('Sales Invoice')] class extends Component {
     #[Computed]
     public function delivery(): SalesDelivery
     {
-        return SalesDelivery::with(['salesOrder.customer', 'salesOrder.charges'])->findOrFail($this->deliveryId);
+        return SalesDelivery::with(['salesOrder.customer'])->findOrFail($this->deliveryId);
     }
 
     #[Computed]
@@ -75,7 +75,7 @@ new #[Title('Sales Invoice')] class extends Component {
     #[Computed]
     public function summary(): array
     {
-        return SaveSalesInvoiceDraftAction::totals($this->delivery, (string) $this->taxRate, $this->invoiceId);
+        return SaveSalesInvoiceDraftAction::totals($this->delivery, (string) $this->taxRate);
     }
 
     protected function defaultDueDate(string $invoiceDate): string
@@ -143,7 +143,6 @@ new #[Title('Sales Invoice')] class extends Component {
 @php($delivery = $this->delivery)
 @php($order = $delivery->salesOrder)
 @php($s = $this->summary)
-@php($orderCharges = $order->chargesTotal())
 @php($label = 'text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400')
 
 <section class="w-full max-w-5xl mx-auto">
@@ -206,36 +205,13 @@ new #[Title('Sales Invoice')] class extends Component {
         </table>
     </div>
 
-    <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 space-y-6">
-            @if ($order->charges->isNotEmpty())
-                <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5">
-                    <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Order charges') }}</h2>
-                    <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Charges on the sales order are billed once, on the order\'s first posted invoice.') }}</p>
-                    <div class="mt-2 divide-y divide-zinc-100 dark:divide-white/5">
-                        @foreach ($order->charges as $charge)
-                            <div class="flex items-center justify-between gap-3 py-2 text-xs">
-                                <span class="text-zinc-800 dark:text-zinc-200">{{ $charge->description }}</span>
-                                <span class="font-data tabular-nums text-zinc-900 dark:text-white">{{ $this->rupiah($charge->amount) }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-                    <p class="mt-2 rounded-lg px-3 py-2 text-xs {{ bccomp($s['charges_amount'], '0', 2) > 0 ? 'bg-green-50 dark:bg-green-500/10 text-green-800 dark:text-green-300' : 'bg-zinc-50 dark:bg-white/5 text-zinc-600 dark:text-zinc-300' }}">
-                        {{ bccomp($s['charges_amount'], '0', 2) > 0 ? __('Included on this invoice.') : __('Already billed on another posted invoice of this order.') }}
-                    </p>
-                </div>
-            @endif
-        </div>
-
-        <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5 h-fit lg:sticky lg:top-6">
+    <div class="mt-6 max-w-md ms-auto">
+        <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5">
             <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Summary') }}</h2>
             <dl class="mt-3 space-y-2 text-xs">
                 <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Goods') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($s['goods_amount']) }}</dd></div>
                 @if (bccomp($s['discount_percent'], '0', 2) > 0)
                     <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Discount :rate%', ['rate' => Decimal::plain($s['discount_percent'])]) }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">−{{ $this->rupiah($s['discount_amount']) }}</dd></div>
-                @endif
-                @if (bccomp($orderCharges, '0', 2) > 0)
-                    <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Order charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($s['charges_amount']) }}</dd></div>
                 @endif
                 <div class="flex justify-between gap-3 border-t border-zinc-100 dark:border-white/10 pt-2"><dt class="font-medium text-zinc-700 dark:text-zinc-300">{{ __('Tax base (DPP)') }}</dt><dd class="font-data tabular-nums font-medium text-zinc-900 dark:text-white">{{ $this->rupiah($s['subtotal']) }}</dd></div>
                 <div class="flex items-center justify-between gap-3">

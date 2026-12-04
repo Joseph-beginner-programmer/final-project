@@ -2,9 +2,7 @@
 
 use App\Actions\Purchasing\SavePurchaseInvoiceDraftAction;
 use App\DTO\Purchasing\PurchaseInvoiceData;
-use App\Enums\AccountType;
 use App\Exceptions\InvalidPurchaseInvoiceException;
-use App\Models\Account;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchaseOrderReceiptBatch;
 use App\Support\Decimal;
@@ -34,10 +32,6 @@ new #[Title('Purchase Invoice')] class extends Component {
 
     public array $prices = [];
 
-    public string $capitalizedCharges = '0';
-
-    public array $charges = [];
-
     public string $notes = '';
 
     public function mount(?PurchaseOrderReceiptBatch $batch = null, ?PurchaseInvoice $purchaseInvoice = null): void
@@ -56,13 +50,9 @@ new #[Title('Purchase Invoice')] class extends Component {
             $this->invoiceDate = $purchaseInvoice->invoice_date->toDateString();
             $this->dueDate = $purchaseInvoice->due_date->toDateString();
             $this->taxRate = Decimal::plain($purchaseInvoice->tax_rate);
-            $this->capitalizedCharges = Decimal::plain($purchaseInvoice->capitalized_charges);
             $this->notes = (string) $purchaseInvoice->notes;
             foreach ($purchaseInvoice->items as $item) {
                 $this->prices[$item->purchase_order_receipt_id] = Decimal::plain($item->unit_price);
-            }
-            foreach ($purchaseInvoice->charges as $charge) {
-                $this->charges[] = ['description' => $charge->description, 'account_id' => (string) $charge->account_id, 'amount' => Decimal::plain($charge->amount)];
             }
 
             return;
@@ -81,7 +71,6 @@ new #[Title('Purchase Invoice')] class extends Component {
         foreach ($batch->purchaseOrderReceipts()->with('purchaseOrderItem')->get() as $receipt) {
             $this->prices[$receipt->id] = Decimal::plain($receipt->purchaseOrderItem->unit_price);
         }
-        $this->capitalizedCharges = Decimal::plain(SavePurchaseInvoiceDraftAction::defaultCapitalizedCharges($batch));
     }
 
     #[Computed]
@@ -101,32 +90,7 @@ new #[Title('Purchase Invoice')] class extends Component {
     #[Computed]
     public function summary(): array
     {
-        $other = collect($this->charges)->reduce(fn (string $carry, $c) => is_numeric($c['amount'] ?? null) ? bcadd($carry, (string) $c['amount'], 2) : $carry, '0');
-
-        return SavePurchaseInvoiceDraftAction::totals($this->lines, (string) $this->capitalizedCharges, $other, (string) $this->taxRate);
-    }
-
-    #[Computed]
-    public function expenseAccounts(): array
-    {
-        return Account::active()->where('type', AccountType::Expense->value)->orderBy('account_code')->get()->map(fn (Account $a) => [
-            'id' => (string) $a->id,
-            'title' => $a->account_name,
-            'subtitle' => $a->account_code,
-            'meta' => null,
-            'disabled_reason' => null,
-        ])->all();
-    }
-
-    public function addCharge(): void
-    {
-        $this->charges[] = ['description' => '', 'account_id' => '', 'amount' => ''];
-    }
-
-    public function removeCharge(int $index): void
-    {
-        unset($this->charges[$index]);
-        $this->charges = array_values($this->charges);
+        return SavePurchaseInvoiceDraftAction::totals($this->lines, (string) $this->taxRate);
     }
 
     protected function rules(): array
@@ -137,10 +101,6 @@ new #[Title('Purchase Invoice')] class extends Component {
             'dueDate' => ['required', 'date', 'after_or_equal:invoiceDate'],
             'taxRate' => ['required', 'numeric', 'min:0', 'max:100'],
             'prices.*' => ['required', 'numeric', 'min:0'],
-            'capitalizedCharges' => ['nullable', 'numeric', 'min:0'],
-            'charges.*.description' => ['required', 'string', 'max:255'],
-            'charges.*.account_id' => ['required', 'exists:accounts,id'],
-            'charges.*.amount' => ['required', 'numeric', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -153,17 +113,12 @@ new #[Title('Purchase Invoice')] class extends Component {
             'dueDate' => __('Due date'),
             'taxRate' => __('VAT rate'),
             'prices.*' => __('Invoice price'),
-            'capitalizedCharges' => __('Inventory charges'),
-            'charges.*.description' => __('Description'),
-            'charges.*.account_id' => __('Expense account'),
-            'charges.*.amount' => __('Amount'),
         ];
     }
 
     public function save(): void
     {
         Gate::authorize('purchasing.invoice');
-        $this->charges = array_values(array_filter($this->charges, fn ($c) => filled($c['description']) || filled($c['account_id']) || filled($c['amount'])));
         $this->validate();
 
         $invoice = $this->invoiceId ? PurchaseInvoice::findOrFail($this->invoiceId) : null;
@@ -175,8 +130,6 @@ new #[Title('Purchase Invoice')] class extends Component {
                 dueDate: $this->dueDate,
                 taxRate: (string) $this->taxRate,
                 unitPrices: collect($this->prices)->map(fn ($p) => (string) $p)->all(),
-                capitalizedCharges: (string) ($this->capitalizedCharges ?: '0'),
-                charges: collect($this->charges)->map(fn ($c) => ['description' => $c['description'], 'account_id' => (int) $c['account_id'], 'amount' => (string) $c['amount']])->all(),
                 notes: $this->notes,
             ), Auth::id(), $invoice);
         } catch (InvalidPurchaseInvoiceException $e) {
@@ -272,55 +225,6 @@ new #[Title('Purchase Invoice')] class extends Component {
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
             <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5">
-                <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Inventory charges') }}</h2>
-                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ __('PO charges marked "include in inventory cost" (e.g. freight). This receipt\'s share is pre-filled — change it if the supplier billed a different amount.') }}</p>
-                <div class="mt-3 w-56">
-                    <flux:input.group>
-                        <flux:input.group.prefix class="px-2 text-xs">Rp</flux:input.group.prefix>
-                        <flux:input size="sm" type="text" inputmode="decimal" input:class="text-right font-data tabular-nums" wire:model.live.debounce.400ms="capitalizedCharges" :loading="false" :aria-label="__('Inventory charges')" />
-                    </flux:input.group>
-                    @error('capitalizedCharges') <flux:error class="mt-1" :message="$message" /> @enderror
-                </div>
-            </div>
-
-            <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Other charges') }}</h2>
-                        <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Charges that are not inventory cost (admin fee, stamp duty) — booked to the expense account you choose.') }}</p>
-                    </div>
-                    <flux:button size="sm" variant="ghost" icon="plus" wire:click="addCharge" class="shrink-0 active:scale-[0.95]">{{ __('Add charge') }}</flux:button>
-                </div>
-                @if ($charges !== [])
-                    <div class="mt-3 space-y-3">
-                        @foreach ($charges as $index => $charge)
-                            <div wire:key="charge-{{ $index }}" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem_2rem] gap-2 items-start">
-                                <div>
-                                    <flux:input size="sm" wire:model="charges.{{ $index }}.description" :placeholder="__('e.g. Admin fee')" :aria-label="__('Description')" />
-                                    @error("charges.$index.description") <flux:error class="mt-1" :message="$message" /> @enderror
-                                </div>
-                                <div>
-                                    <x-picker :model="'charges.'.$index.'.account_id'" :options="$this->expenseAccounts" :selected="(string) $charge['account_id']" :placeholder="__('Expense account...')" :label="__('Expense account')" :invalid="$errors->has('charges.'.$index.'.account_id')" />
-                                    @error("charges.$index.account_id") <flux:error class="mt-1" :message="$message" /> @enderror
-                                </div>
-                                <div>
-                                    <flux:input.group>
-                                        <flux:input.group.prefix class="px-2 text-xs">Rp</flux:input.group.prefix>
-                                        <flux:input size="sm" type="text" inputmode="decimal" input:class="text-right font-data tabular-nums" wire:model.live.debounce.400ms="charges.{{ $index }}.amount" :loading="false" :aria-label="__('Amount')" />
-                                    </flux:input.group>
-                                    @error("charges.$index.amount") <flux:error class="mt-1" :message="$message" /> @enderror
-                                </div>
-                                <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeCharge({{ $index }})" :aria-label="__('Remove')" class="text-zinc-400 hover:text-red-600 dark:hover:text-red-400 active:scale-[0.95]" />
-                            </div>
-                        @endforeach
-                    </div>
-                    @if ($this->expenseAccounts === [])
-                        <p class="mt-2 text-xs text-amber-700 dark:text-amber-400">{{ __('No expense accounts exist yet — add one on the Chart of Accounts page.') }}</p>
-                    @endif
-                @endif
-            </div>
-
-            <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-5">
                 <flux:textarea wire:model="notes" :label="__('Notes')" :badge="__('Optional')" rows="2" />
             </div>
         </div>
@@ -329,8 +233,6 @@ new #[Title('Purchase Invoice')] class extends Component {
             <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Summary') }}</h2>
             <dl class="mt-3 space-y-2 text-xs">
                 <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Goods') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($s['goods_amount']) }}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Inventory charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($s['capitalized_charges']) }}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Other charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($s['other_charges']) }}</dd></div>
                 <div class="flex justify-between gap-3 border-t border-zinc-100 dark:border-white/10 pt-2"><dt class="font-medium text-zinc-700 dark:text-zinc-300">{{ __('Tax base (DPP)') }}</dt><dd class="font-data tabular-nums font-medium text-zinc-900 dark:text-white">{{ $this->rupiah($s['subtotal']) }}</dd></div>
                 <div class="flex items-center justify-between gap-3">
                     <dt class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">{{ __('VAT') }}

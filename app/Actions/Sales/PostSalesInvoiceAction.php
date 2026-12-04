@@ -37,7 +37,7 @@ class PostSalesInvoiceAction
             if (SaveSalesInvoiceDraftAction::lines($delivery) === []) {
                 throw new InvalidSalesInvoiceException(InvalidSalesInvoiceException::FULLY_RETURNED, $delivery->delivery_number);
             }
-            $invoice->fill(SaveSalesInvoiceDraftAction::totals($delivery, (string) $invoice->tax_rate, $invoice->id));
+            $invoice->fill(SaveSalesInvoiceDraftAction::totals($delivery, (string) $invoice->tax_rate));
 
             $this->postJournalEntry->handle(
                 lines: array_map(fn (array $line) => [
@@ -68,7 +68,7 @@ class PostSalesInvoiceAction
     public static function preview(SalesInvoice $invoice): array
     {
         $fresh = $invoice->replicate();
-        $fresh->fill(SaveSalesInvoiceDraftAction::totals($invoice->salesDelivery, (string) $invoice->tax_rate, $invoice->id));
+        $fresh->fill(SaveSalesInvoiceDraftAction::totals($invoice->salesDelivery, (string) $invoice->tax_rate));
 
         return self::plan($fresh);
     }

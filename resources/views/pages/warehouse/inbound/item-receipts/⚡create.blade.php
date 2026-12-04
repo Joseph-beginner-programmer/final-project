@@ -8,23 +8,17 @@ use App\Models\PurchaseOrder;
 use App\DTO\Purchasing\ReceivePurchaseOrderBatchData;
 use App\Services\Purchasing\ReceivePurchaseOrderBatchService;
 use App\Exceptions\PurchaseOrderReceiptBatchRequiresItemsException;
-use App\Exceptions\PurchaseOrderReceiptBatchRequiresAttachmentException;
 use App\Exceptions\PurchaseOrderNotReceivableException;
 use Illuminate\Support\Collection;
-use Livewire\WithFileUploads;
 use Flux\Flux;
 
 new #[Title('Create Item Receipt')] class extends Component
 {
-    use WithFileUploads;
-
     public ?PurchaseOrder $purchaseOrder = null;
 
     public string $selectedPurchaseOrderId = '';
 
     public array $items = [];
-
-    public $attachment = null;
 
     public function mount(?PurchaseOrder $purchaseOrder = null): void {
         Gate::authorize('warehouse.receive');
@@ -70,11 +64,6 @@ new #[Title('Create Item Receipt')] class extends Component
                 'quantity' => '',
             ];
         }
-    }
-
-    public function removeAttachment(): void
-    {
-        $this->reset('attachment');
     }
 
     #[Computed]
@@ -172,16 +161,6 @@ new #[Title('Create Item Receipt')] class extends Component
             return false;
         }
 
-        try {
-            $this->validate(
-                ['attachment' => ['required', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg']],
-                attributes: ['attachment' => __('Attachment')],
-            );
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            Flux::toast(variant: 'danger', text: __('Please fix the highlighted fields before submitting.'));
-            throw $e;
-        }
-
         return true;
     }
 
@@ -211,8 +190,6 @@ new #[Title('Create Item Receipt')] class extends Component
 
         $itemsToSubmit = $this->itemsToSubmit();
 
-        $attachmentPath = $this->attachment->store('purchase-order-receipts', 'local');
-
         $data = new ReceivePurchaseOrderBatchData(
             purchaseOrderId: $this->purchaseOrder->id,
             receivedBy: Auth::id(),
@@ -220,12 +197,11 @@ new #[Title('Create Item Receipt')] class extends Component
                 'purchaseOrderItemId' => (int) $itemId,
                 'quantityReceived' => $item['quantity'],
             ])->values()->all(),
-            attachmentPath: $attachmentPath,
         );
 
         try {
             app(ReceivePurchaseOrderBatchService::class)->handle($data);
-        } catch (PurchaseOrderReceiptBatchRequiresItemsException|PurchaseOrderReceiptBatchRequiresAttachmentException|PurchaseOrderNotReceivableException $e) {
+        } catch (PurchaseOrderReceiptBatchRequiresItemsException|PurchaseOrderNotReceivableException $e) {
             $this->addError('items', $e->userMessage());
             return;
         }
@@ -649,62 +625,6 @@ new #[Title('Create Item Receipt')] class extends Component
                 </p>
             @endforelse
         </div>
-    </div>
-
-    <div class="mt-6 motion-safe:animate-fade-slide-up" style="animation-delay: 180ms;">
-        <h2 class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300 mb-3">
-            <flux:icon.paper-clip variant="micro" class="size-3.5 text-zinc-400 dark:text-zinc-500" />
-            {{ __('Attachments') }}
-        </h2>
-
-        <div
-            x-data="{ dragging: false }"
-            x-on:dragover.prevent="dragging = true"
-            x-on:dragleave.prevent="dragging = false"
-            x-on:drop.prevent="
-                dragging = false;
-                const dt = new DataTransfer();
-                dt.items.add($event.dataTransfer.files[0]);
-                $refs.fileInput.files = dt.files;
-                $refs.fileInput.dispatchEvent(new Event('change'));
-            "
-            :class="dragging ? 'border-accent bg-accent/5 scale-[1.01]' : ''"
-            class="relative rounded-md border-2 border-dashed border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 bg-zinc-50/50 dark:bg-white/2 px-4 py-8 text-center transition-all duration-150"
-            @if ($attachment) style="display:none" @endif
-        >
-            <input
-                type="file"
-                x-ref="fileInput"
-                wire:model="attachment"
-                accept="image/*,.pdf"
-                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                aria-label="{{ __('Upload attachment') }}"
-            />
-            <flux:icon.arrow-up-tray class="mx-auto size-6 text-zinc-400 dark:text-zinc-500" wire:loading.class="animate-pulse" wire:target="attachment" />
-                <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                    <span class="font-medium text-accent">{{ __('Click to upload') }}</span> {{ __('or drag and drop') }}
-                </p>
-                <p class="mt-1 text-[11px] text-zinc-400 dark:text-zinc-500">{{ __('One delivery note or photo — PDF, PNG, JPG up to 10MB') }}</p>
-        </div>
-        @error('attachment') <p class="mt-1.5 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-
-        @if ($attachment)
-            <div wire:key="attachment-selected" class="mt-3 flex items-center justify-between gap-3 rounded-md border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2 text-xs">
-                <div class="flex items-center gap-2 min-w-0">
-                    <flux:icon.paper-clip class="size-4 shrink-0 text-zinc-400 dark:text-zinc-500" />
-                    <span class="truncate text-zinc-700 dark:text-zinc-300">{{ $attachment->getClientOriginalName() }}</span>
-                    <span class="shrink-0 text-zinc-400 dark:text-zinc-500">({{ number_format($attachment->getSize() / 1024, 0) }} KB)</span>
-                </div>
-                <button
-                    type="button"
-                    wire:click="removeAttachment"
-                    class="shrink-0 p-1.5 text-zinc-400 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
-                    aria-label="{{ __('Remove') }} {{ $attachment->getClientOriginalName() }}"
-                >
-                    <flux:icon.x-mark class="size-3.5" />
-                </button>
-            </div>
-        @endif
     </div>
 
     <div class="mt-6 flex flex-col-reverse sm:flex-row items-center justify-end gap-3 border-t border-zinc-100 dark:border-white/10 pt-4 motion-safe:animate-fade-slide-up" style="animation-delay: 240ms;">

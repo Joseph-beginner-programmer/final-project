@@ -56,7 +56,7 @@ new #[Title('Sales Invoice')] class extends Component {
     #[Computed]
     public function invoice(): SalesInvoice
     {
-        return $this->salesInvoice->load(['customer', 'salesOrder.charges', 'salesDelivery', 'createdBy', 'postedBy']);
+        return $this->salesInvoice->load(['customer', 'salesOrder', 'salesDelivery', 'createdBy', 'postedBy']);
     }
 
     #[Computed]
@@ -86,7 +86,7 @@ new #[Title('Sales Invoice')] class extends Component {
     #[Computed]
     public function postTotals(): array
     {
-        return SaveSalesInvoiceDraftAction::totals($this->salesInvoice->salesDelivery, (string) $this->salesInvoice->tax_rate, $this->salesInvoice->id);
+        return SaveSalesInvoiceDraftAction::totals($this->salesInvoice->salesDelivery, (string) $this->salesInvoice->tax_rate);
     }
 
     #[Computed]
@@ -385,9 +385,6 @@ new #[Title('Sales Invoice')] class extends Component {
                     @if (bccomp((string) $inv->discount_percent, '0', 2) > 0)
                         <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Discount :rate%', ['rate' => Decimal::plain($inv->discount_percent)]) }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">−{{ $this->rupiah($inv->discount_amount) }}</dd></div>
                     @endif
-                    @if (bccomp((string) $inv->charges_amount, '0', 2) > 0)
-                        <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Order charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->charges_amount) }}</dd></div>
-                    @endif
                     <div class="flex justify-between gap-3 border-t border-zinc-100 dark:border-white/10 pt-2"><dt class="font-medium text-zinc-700 dark:text-zinc-300">{{ __('Tax base (DPP)') }}</dt><dd class="font-data tabular-nums font-medium text-zinc-900 dark:text-white">{{ $this->rupiah($inv->subtotal) }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('VAT :rate%', ['rate' => $rate]) }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->tax_amount) }}</dd></div>
                     <div class="flex justify-between gap-3 border-t-2 border-zinc-200 dark:border-white/20 pt-2 text-sm"><dt class="font-semibold text-zinc-900 dark:text-white">{{ __('Total receivable') }}</dt><dd class="font-data tabular-nums font-semibold text-zinc-900 dark:text-white">{{ $this->rupiah($inv->total_amount) }}</dd></div>
@@ -435,7 +432,7 @@ new #[Title('Sales Invoice')] class extends Component {
 
                 @if ($changed)
                     <p class="rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                        {{ __('The total changed since the draft was saved (now :amount): the order charges were billed on another invoice in the meantime, or that invoice was cancelled.', ['amount' => $this->rupiah($this->postTotals['total_amount'])]) }}
+                        {{ __('The total changed since the draft was saved (now :amount) — the order or delivery may have been updated in the meantime.', ['amount' => $this->rupiah($this->postTotals['total_amount'])]) }}
                     </p>
                 @endif
 

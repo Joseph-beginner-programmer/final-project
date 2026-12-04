@@ -53,7 +53,7 @@ new #[Title('Purchase Invoice')] class extends Component {
     #[Computed]
     public function invoice(): PurchaseInvoice
     {
-        return $this->purchaseInvoice->load(['supplier', 'purchaseOrder', 'receiptBatch', 'items.product', 'charges.account', 'createdBy', 'postedBy']);
+        return $this->purchaseInvoice->load(['supplier', 'purchaseOrder', 'receiptBatch', 'items.product', 'createdBy', 'postedBy']);
     }
 
     #[Computed]
@@ -77,7 +77,7 @@ new #[Title('Purchase Invoice')] class extends Component {
     #[Computed]
     public function journalPreview(): array
     {
-        $plan = PostPurchaseInvoiceAction::plan($this->purchaseInvoice->load('charges'));
+        $plan = PostPurchaseInvoiceAction::plan($this->purchaseInvoice);
 
         return JournalPreview::resolve($plan);
     }
@@ -335,20 +335,6 @@ new #[Title('Purchase Invoice')] class extends Component {
                 </table>
             </div>
 
-            @if ($inv->charges->isNotEmpty())
-                <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4">
-                    <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Other charges') }}</h2>
-                    <div class="mt-2 divide-y divide-zinc-100 dark:divide-white/5">
-                        @foreach ($inv->charges as $charge)
-                            <div class="flex items-center justify-between gap-3 py-2 text-xs">
-                                <span class="text-zinc-800 dark:text-zinc-200">{{ $charge->description }} <span class="text-zinc-500 dark:text-zinc-400">→ {{ $charge->account->account_name }}</span></span>
-                                <span class="font-data tabular-nums text-zinc-900 dark:text-white">{{ $this->rupiah($charge->amount) }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            @endif
-
             <div class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Payments') }}</h2>
@@ -383,8 +369,6 @@ new #[Title('Purchase Invoice')] class extends Component {
                 <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">{{ __('Summary') }}</h2>
                 <dl class="mt-3 space-y-2 text-xs">
                     <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Goods') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->goods_amount) }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Inventory charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->capitalized_charges) }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('Other charges') }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->other_charges) }}</dd></div>
                     <div class="flex justify-between gap-3 border-t border-zinc-100 dark:border-white/10 pt-2"><dt class="font-medium text-zinc-700 dark:text-zinc-300">{{ __('Tax base (DPP)') }}</dt><dd class="font-data tabular-nums font-medium text-zinc-900 dark:text-white">{{ $this->rupiah($inv->subtotal) }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-zinc-500 dark:text-zinc-400">{{ __('VAT :rate%', ['rate' => rtrim(rtrim((string) $inv->tax_rate, '0'), '.') ?: '0']) }}</dt><dd class="font-data tabular-nums text-zinc-800 dark:text-zinc-200">{{ $this->rupiah($inv->tax_amount) }}</dd></div>
                     <div class="flex justify-between gap-3 border-t-2 border-zinc-200 dark:border-white/20 pt-2 text-sm"><dt class="font-semibold text-zinc-900 dark:text-white">{{ __('Total payable') }}</dt><dd class="font-data tabular-nums font-semibold text-zinc-900 dark:text-white">{{ $this->rupiah($inv->total_amount) }}</dd></div>

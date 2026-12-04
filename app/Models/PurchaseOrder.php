@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -83,11 +82,6 @@ class PurchaseOrder extends Model
         return $this->hasMany(PurchaseRequisition::class);
     }
 
-    public function charges(): MorphMany
-    {
-        return $this->morphMany(DocumentCharge::class, 'chargeable');
-    }
-
     public function purchaseOrderReceiptBatches(): HasMany
     {   
         return $this->hasMany(PurchaseOrderReceiptBatch::class);
@@ -109,13 +103,8 @@ class PurchaseOrder extends Model
 
     public function recalculateTotal(): void
     {
-        $this->total_amount = bcadd((string) $this->items()->sum('subtotal'), (string) $this->charges()->sum('amount'), 2);
+        $this->total_amount = bcadd((string) $this->items()->sum('subtotal'), '0', 2);
         $this->save();
-    }
-
-    public function chargesTotal(): string
-    {
-        return $this->charges->reduce(fn (string $carry, DocumentCharge $charge) => bcadd($carry, (string) $charge->amount, 2), '0');
     }
 
     public function ensureIsEditable(): void

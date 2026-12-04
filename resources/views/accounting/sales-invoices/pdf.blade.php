@@ -119,13 +119,6 @@
                 <td class="right">−{{ $rupiah($invoice->discount_amount) }}</td>
             </tr>
         @endif
-        @if (bccomp((string) $invoice->charges_amount, '0', 2) > 0)
-            <tr>
-                <td></td>
-                <td class="muted">{{ __('Other charges') }}</td>
-                <td class="right">{{ $rupiah($invoice->charges_amount) }}</td>
-            </tr>
-        @endif
         @if (bccomp((string) $invoice->tax_amount, '0', 2) > 0)
             <tr>
                 <td></td>

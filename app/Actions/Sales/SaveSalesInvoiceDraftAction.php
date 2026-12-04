@@ -41,7 +41,7 @@ class SaveSalesInvoiceDraftAction
                 'customer_id' => $delivery->salesOrder->customer_id,
                 'invoice_date' => $invoiceDate,
                 'due_date' => $dueDate,
-                ...self::totals($delivery, $taxRate, $invoice?->id),
+                ...self::totals($delivery, $taxRate),
             ];
 
             if ($invoice) {
@@ -104,27 +104,16 @@ class SaveSalesInvoiceDraftAction
             ->all();
     }
 
-    public static function chargesBilledElsewhere(int $salesOrderId, ?int $exceptInvoiceId): bool
-    {
-        return SalesInvoice::query()
-            ->where('sales_order_id', $salesOrderId)
-            ->whereIn('status', [SalesInvoiceStatus::Unpaid->value, SalesInvoiceStatus::PartiallyPaid->value, SalesInvoiceStatus::Paid->value])
-            ->when($exceptInvoiceId, fn ($query) => $query->whereKeyNot($exceptInvoiceId))
-            ->where('charges_amount', '>', 0)
-            ->exists();
-    }
-
     /**
      * @return array{goods_amount: string, discount_percent: string, discount_amount: string, charges_amount: string, subtotal: string, tax_rate: string, tax_amount: string, total_amount: string}
      */
-    public static function totals(SalesDelivery $delivery, string $taxRate, ?int $exceptInvoiceId = null): array
+    public static function totals(SalesDelivery $delivery, string $taxRate): array
     {
-        $order = $delivery->salesOrder()->with('charges')->firstOrFail();
+        $order = $delivery->salesOrder()->firstOrFail();
         $goods = array_reduce(self::lines($delivery), fn (string $carry, array $line) => bcadd($carry, $line['amount'], 2), '0');
         $percent = bcadd((string) $order->discount_percent, '0', 2);
         $discount = SaveSalesOrderDraftAction::discountAmount($goods, $percent);
-        $charges = self::chargesBilledElsewhere($order->id, $exceptInvoiceId) ? '0' : $order->chargesTotal();
-        $subtotal = bcadd(bcsub($goods, $discount, 2), $charges, 2);
+        $subtotal = bcsub($goods, $discount, 2);
         $rate = is_numeric($taxRate) && bccomp($taxRate, '0', 2) > 0 ? bcadd($taxRate, '0', 2) : '0';
         $tax = bcadd(bcdiv(bcmul($subtotal, $rate, 6), '100', 6), '0.005', 2);
 
@@ -132,7 +121,7 @@ class SaveSalesInvoiceDraftAction
             'goods_amount' => $goods,
             'discount_percent' => $percent,
             'discount_amount' => $discount,
-            'charges_amount' => $charges,
+            'charges_amount' => '0',
             'subtotal' => $subtotal,
             'tax_rate' => $rate,
             'tax_amount' => $tax,

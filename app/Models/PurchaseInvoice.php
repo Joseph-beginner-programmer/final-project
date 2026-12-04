@@ -60,11 +60,6 @@ class PurchaseInvoice extends Model
         return $this->hasMany(PurchaseInvoiceItem::class);
     }
 
-    public function charges(): MorphMany
-    {
-        return $this->morphMany(DocumentCharge::class, 'chargeable');
-    }
-
     public function payments(): HasMany
     {
         return $this->hasMany(PurchasePayment::class);

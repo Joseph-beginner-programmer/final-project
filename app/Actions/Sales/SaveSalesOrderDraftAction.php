@@ -36,9 +36,7 @@ class SaveSalesOrderDraftAction
         }
         $discount = self::discountAmount($subtotal, $percent);
 
-        $charges = array_values(array_filter($data->charges, fn (array $charge) => filled($charge['description']) && bccomp($charge['amount'] ?: '0', '0', 2) > 0));
-
-        return DB::transaction(function () use ($data, $userId, $order, $lines, $charges, $subtotal, $percent, $discount) {
+        return DB::transaction(function () use ($data, $userId, $order, $lines, $subtotal, $percent, $discount) {
             $header = [
                 'customer_id' => $data->customerId,
                 'salesperson_id' => $data->salespersonId,
@@ -75,18 +73,11 @@ class SaveSalesOrderDraftAction
                 $item->save();
             }
 
-            $order->charges()->delete();
-            $chargesTotal = '0';
-            foreach ($charges as $charge) {
-                $order->charges()->create(['description' => $charge['description'], 'amount' => $charge['amount']]);
-                $chargesTotal = bcadd($chargesTotal, $charge['amount'], 2);
-            }
-
             $order->discount_amount = $discount;
-            $order->total_amount = bcadd(bcsub($subtotal, $discount, 2), $chargesTotal, 2);
+            $order->total_amount = bcsub($subtotal, $discount, 2);
             $order->save();
 
-            return $order->load(['items', 'charges']);
+            return $order->load('items');
         });
     }
 

@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * @property int $id
@@ -47,11 +46,6 @@ class SalesOrder extends Model
         return $this->hasMany(SalesOrderItem::class);
     }
 
-    public function charges(): MorphMany
-    {
-        return $this->morphMany(DocumentCharge::class, 'chargeable');
-    }
-
     public function salesperson(): BelongsTo
     {
         return $this->belongsTo(User::class, 'salesperson_id');
@@ -60,11 +54,6 @@ class SalesOrder extends Model
     public function itemsSubtotal(): string
     {
         return $this->items->reduce(fn (string $carry, SalesOrderItem $item) => bcadd($carry, (string) $item->subtotal, 2), '0');
-    }
-
-    public function chargesTotal(): string
-    {
-        return $this->charges->reduce(fn (string $carry, DocumentCharge $charge) => bcadd($carry, (string) $charge->amount, 2), '0');
     }
 
     public function deliveries(): HasMany

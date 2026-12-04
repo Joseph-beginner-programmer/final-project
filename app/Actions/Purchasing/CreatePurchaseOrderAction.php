@@ -37,14 +37,6 @@ class CreatePurchaseOrderAction
                 $this->addItem($po, $item);
             }
 
-            foreach ($data->charges as $charge) {
-                $po->charges()->create([
-                    'description' => $charge['description'],
-                    'amount' => $charge['amount'],
-                    'include_in_cost' => $charge['include_in_cost'] ?? true,
-                ]);
-            }
-
             $po->recalculateTotal();
 
             if ($data->requisitionIds !== []) {
@@ -52,7 +44,7 @@ class CreatePurchaseOrderAction
                 app(ResolvePurchaseRequisitionAction::class)->markProcessed($data->requisitionIds, $po, $data->createdBy, $productIds);
             }
 
-            return $po->load(['items', 'charges']);
+            return $po->load('items');
         });
     }
 
