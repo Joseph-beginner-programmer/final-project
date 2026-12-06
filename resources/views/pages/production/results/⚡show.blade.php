@@ -151,6 +151,11 @@ new #[Title('Production Result')] class extends Component {
         return 'Rp '.number_format((float) $amount, 0, ',', '.');
     }
 
+    public function formatRupiahExact(string $amount): string
+    {
+        return 'Rp '.number_format((float) $amount, 2, ',', '.');
+    }
+
     public function documentBadgeClasses(DocumentStatus $status): string
     {
         return match ($status) {
@@ -458,7 +463,10 @@ new #[Title('Production Result')] class extends Component {
                 </dl>
                 <div class="px-4 py-3.5 bg-accent">
                     <p class="text-[10px] font-semibold uppercase tracking-widest text-accent-foreground/70">{{ __('Unit cost') }} · {{ $this->formatRupiah((string) $result->total_cost) }} ÷ {{ $this->formatQuantity((string) $result->quantity_good) }} {{ $unit }}</p>
-                    <p class="font-display text-xl font-semibold tabular-nums text-accent-foreground mt-0.5">{{ $this->formatRupiah((string) $result->unit_cost) }}/{{ $unit }}</p>
+                    <p class="font-display text-xl font-semibold tabular-nums text-accent-foreground mt-0.5">
+                        {{ $this->formatRupiah((string) $result->unit_cost) }}/{{ $unit }}
+                        <span class="font-data text-xs font-normal tabular-nums text-accent-foreground/70">({{ $this->formatRupiahExact((string) $result->unit_cost) }})</span>
+                    </p>
                 </div>
             </div>
         @else
