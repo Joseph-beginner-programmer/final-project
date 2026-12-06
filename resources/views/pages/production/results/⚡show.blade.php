@@ -239,7 +239,10 @@ new #[Title('Production Result')] class extends Component {
                 <div>
                     <p class="text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('Unit cost') }}</p>
                     @if ($posted)
-                        <p class="mt-1 font-display text-lg font-semibold text-zinc-900 dark:text-white">{{ $this->formatRupiah((string) $result->unit_cost) }}</p>
+                        <p class="mt-1 font-display text-lg font-semibold text-zinc-900 dark:text-white">
+                            {{ $this->formatRupiah((string) $result->unit_cost) }}
+                            <span class="font-data text-xs font-normal tabular-nums text-zinc-500 dark:text-zinc-400">({{ $this->formatRupiahExact((string) $result->unit_cost) }})</span>
+                        </p>
                     @else
                         <p class="mt-1 text-lg text-zinc-400 dark:text-zinc-500">—</p>
                     @endif
