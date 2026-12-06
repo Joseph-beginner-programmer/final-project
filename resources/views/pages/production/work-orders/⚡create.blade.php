@@ -225,7 +225,7 @@ new #[Title('Create Work Order')] class extends Component {
     #[Computed]
     public function materialRequirements(): Collection
     {
-        $formula = $this->selectedFormula;
+        $formula = $this->selectedFormula; 
 
         if (!$formula) {
             return collect();
@@ -446,12 +446,23 @@ new #[Title('Create Work Order')] class extends Component {
                             @php($selected = $this->selectedFormula)
                             <flux:field>
                             <flux:label id="formula-label">{{ __('Formula') }}</flux:label>
-                            <div x-data="{ open: false }" x-on:keydown.escape="open = false; $refs.trigger.focus()" class="relative min-w-0">
+                            <div
+                                x-data="{
+                                    open: false,
+                                    q: '',
+                                    items: @js($this->formulas->mapWithKeys(fn ($formula) => [$formula->id => mb_strtolower($formula->product->product_name.' '.$formula->formula_code)])),
+                                    match(text) { return this.q === '' || text.includes(this.q.toLowerCase()) },
+                                    get none() { return ! Object.values(this.items).some(text => this.match(text)) },
+                                    show() { this.open = true; this.q = ''; this.$nextTick(() => this.$refs.search.focus()) },
+                                }"
+                                x-on:keydown.escape="open = false; $refs.trigger.focus()"
+                                class="relative min-w-0"
+                            >
                                 <button
                                     type="button"
                                     x-ref="trigger"
-                                    x-on:click="open = !open"
-                                    x-on:keydown.down.prevent="open = true; $nextTick(() => $focus.within($refs.panel).first())"
+                                    x-on:click="open ? open = false : show()"
+                                    x-on:keydown.down.prevent="show(); $nextTick(() => $focus.within($refs.panel).first())"
                                     aria-haspopup="listbox"
                                     aria-labelledby="formula-label"
                                     :aria-expanded="open"
@@ -494,43 +505,68 @@ new #[Title('Create Work Order')] class extends Component {
                                     x-cloak
                                     role="listbox"
                                     aria-labelledby="formula-label"
-                                    class="absolute z-30 mt-1.5 w-full max-h-80 overflow-y-auto rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40 p-1.5"
+                                    class="absolute z-30 mt-1.5 w-full max-h-96 flex flex-col overflow-hidden rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40"
                                 >
-                                    @forelse ($this->formulasByWorkCenter as $workCenterName => $group)
-                                        <p class="px-2.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500" role="presentation">{{ __($workCenterName) }}</p>
+                                    @if ($this->formulas->isNotEmpty())
+                                        <div class="p-1.5 border-b border-zinc-100 dark:border-white/10 shrink-0">
+                                            <div class="relative">
+                                                <flux:icon.magnifying-glass variant="micro" class="absolute left-2 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400 pointer-events-none" />
+                                                <input
+                                                    x-ref="search"
+                                                    x-model="q"
+                                                    type="text"
+                                                    placeholder="{{ __('Search product or formula code...') }}"
+                                                    aria-label="{{ __('Search product or formula code...') }}"
+                                                    class="w-full h-8 rounded-md bg-zinc-50 dark:bg-white/5 pl-7 pr-2 text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 border-0 focus:outline-none focus:ring-2 focus:ring-accent/40"
+                                                />
+                                            </div>
+                                        </div>
+                                    @endif
 
-                                        @foreach ($group as $formula)
-                                            @php($isSelected = (string) $formula->id === $productionFormulaId)
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                aria-selected="{{ $isSelected ? 'true' : 'false' }}"
-                                                wire:key="formula-option-{{ $formula->id }}"
-                                                wire:click="$set('productionFormulaId', '{{ $formula->id }}')"
-                                                x-on:click="open = false; $refs.trigger.focus()"
-                                                @class([
-                                                    'w-full flex items-center gap-3 overflow-hidden rounded-md px-2.5 py-2 text-left cursor-pointer transition-colors focus:outline-none focus-visible:bg-accent/10 hover:bg-zinc-50 dark:hover:bg-white/5',
-                                                    'bg-accent/5 dark:bg-accent/10' => $isSelected,
-                                                ])
-                                            >
-                                                <span class="flex min-w-0 flex-1 flex-col">
-                                                    <span class="flex items-center gap-2 min-w-0">
-                                                        <span class="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $formula->product->product_name }}</span>
-                                                        <span class="shrink-0 inline-flex items-center rounded-full border px-1.5 py-px text-[10px] font-medium {{ $formula->product->type->badgeClasses() }}">{{ __($formula->product->type->label()) }}</span>
-                                                    </span>
-                                                    <span class="font-data text-[11px] text-zinc-500 dark:text-zinc-400">
-                                                        <span class="text-accent">{{ $formula->formula_code }}</span>
-                                                        &middot; {{ trans_choice(':count material|:count materials', $formula->items_count) }}
-                                                    </span>
-                                                </span>
-                                                @if ($isSelected)
-                                                    <flux:icon.check variant="micro" class="size-4 shrink-0 text-accent" />
-                                                @endif
-                                            </button>
-                                        @endforeach
-                                    @empty
-                                        <p class="px-3 py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">{{ __('No active formulas yet.') }}</p>
-                                    @endforelse
+                                    <div class="p-1.5 overflow-y-auto">
+                                        @forelse ($this->formulasByWorkCenter as $workCenterName => $group)
+                                            <div x-show="[{{ $group->pluck('id')->implode(',') }}].some(id => match(items[id]))">
+                                                <p class="px-2.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500" role="presentation">{{ __($workCenterName) }}</p>
+
+                                                @foreach ($group as $formula)
+                                                    @php($isSelected = (string) $formula->id === $productionFormulaId)
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected="{{ $isSelected ? 'true' : 'false' }}"
+                                                        x-show="match(items[{{ $formula->id }}])"
+                                                        wire:key="formula-option-{{ $formula->id }}"
+                                                        wire:click="$set('productionFormulaId', '{{ $formula->id }}')"
+                                                        x-on:click="open = false; $refs.trigger.focus()"
+                                                        @class([
+                                                            'w-full flex items-center gap-3 overflow-hidden rounded-md px-2.5 py-2 text-left cursor-pointer transition-colors focus:outline-none focus-visible:bg-accent/10 hover:bg-zinc-50 dark:hover:bg-white/5',
+                                                            'bg-accent/5 dark:bg-accent/10' => $isSelected,
+                                                        ])
+                                                    >
+                                                        <span class="flex min-w-0 flex-1 flex-col">
+                                                            <span class="flex items-center gap-2 min-w-0">
+                                                                <span class="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-white">{{ $formula->product->product_name }}</span>
+                                                                <span class="shrink-0 inline-flex items-center rounded-full border px-1.5 py-px text-[10px] font-medium {{ $formula->product->type->badgeClasses() }}">{{ __($formula->product->type->label()) }}</span>
+                                                            </span>
+                                                            <span class="font-data text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                                <span class="text-accent">{{ $formula->formula_code }}</span>
+                                                                &middot; {{ trans_choice(':count material|:count materials', $formula->items_count) }}
+                                                            </span>
+                                                        </span>
+                                                        @if ($isSelected)
+                                                            <flux:icon.check variant="micro" class="size-4 shrink-0 text-accent" />
+                                                        @endif
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        @empty
+                                            <p class="px-3 py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">{{ __('No active formulas yet.') }}</p>
+                                        @endforelse
+
+                                        @if ($this->formulas->isNotEmpty())
+                                            <p x-show="none" x-cloak class="px-3 py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">{{ __('Nothing matches your search.') }}</p>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
 
