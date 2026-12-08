@@ -102,6 +102,8 @@ class PostPurchaseReturnAction
             if ($invoice) {
                 $invoice->returned_amount = bcadd((string) $invoice->returned_amount, $plan['note'], 2);
                 $invoice->refunded_amount = bcadd((string) $invoice->refunded_amount, $plan['refund'], 2);
+                $invoice->returned_receipt_value = bcadd((string) $invoice->returned_receipt_value, $plan['value'], 2);
+                $invoice->returned_price_variance = bcadd((string) $invoice->returned_price_variance, $plan['variance'], 2);
                 $invoice->save();
                 $invoice->syncPaymentStatus();
             }
@@ -151,7 +153,7 @@ class PostPurchaseReturnAction
     }
 
     /**
-     * @return array{lines: list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>, value: string, note: string, tax: string, refund: string, refund_needed: bool, prices: array<int, string>, amounts: array<int, string>}
+     * @return array{lines: list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>, value: string, note: string, tax: string, refund: string, refund_needed: bool, prices: array<int, string>, amounts: array<int, string>, variance: string}
      */
     public static function plan(PurchaseReturn $return, ?PurchaseInvoice $invoice, ?int $refundAccountId, bool $validateRefund = true): array
     {
@@ -166,7 +168,7 @@ class PostPurchaseReturnAction
                     ['role' => AccountSystemRole::GoodsReceivedNotInvoiced, 'account_id' => null, 'debit' => $value, 'credit' => '0'],
                     ...array_map(fn (array $row) => ['role' => $row['role'], 'account_id' => null, 'debit' => '0', 'credit' => $row['amount']], $inventory),
                 ],
-                'value' => $value, 'note' => '0', 'tax' => '0', 'refund' => '0', 'refund_needed' => false, 'prices' => [], 'amounts' => [],
+                'value' => $value, 'note' => '0', 'tax' => '0', 'refund' => '0', 'refund_needed' => false, 'prices' => [], 'amounts' => [], 'variance' => '0',
             ];
         }
 
@@ -216,6 +218,6 @@ class PostPurchaseReturnAction
             $lines[] = ['role' => AccountSystemRole::PurchasePriceVariance, 'account_id' => null, 'debit' => '0', 'credit' => $variance];
         }
 
-        return ['lines' => $lines, 'value' => $value, 'note' => $note, 'tax' => $tax, 'refund' => $refund, 'refund_needed' => $refundNeeded, 'prices' => $prices, 'amounts' => $amounts];
+        return ['lines' => $lines, 'value' => $value, 'note' => $note, 'tax' => $tax, 'refund' => $refund, 'refund_needed' => $refundNeeded, 'prices' => $prices, 'amounts' => $amounts, 'variance' => $variance];
     }
 }

@@ -36,6 +36,8 @@ class PurchaseInvoice extends Model
             'amount_paid' => 'decimal:2',
             'returned_amount' => 'decimal:2',
             'refunded_amount' => 'decimal:2',
+            'returned_receipt_value' => 'decimal:2',
+            'returned_price_variance' => 'decimal:2',
             'posted_at' => 'datetime',
         ];
     }
@@ -85,6 +87,16 @@ class PurchaseInvoice extends Model
         $settled = bcadd((string) $this->returned_amount, bcsub((string) $this->amount_paid, (string) $this->refunded_amount, 2), 2);
 
         return bcsub((string) $this->total_amount, $settled, 2);
+    }
+
+    public function netReceiptValue(): string
+    {
+        return bcsub((string) $this->receipt_value, (string) $this->returned_receipt_value, 2);
+    }
+
+    public function netPriceVariance(): string
+    {
+        return bcsub((string) $this->price_variance, (string) $this->returned_price_variance, 2);
     }
 
     public function isOverdue(): bool

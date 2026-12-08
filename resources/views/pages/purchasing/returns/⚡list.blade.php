@@ -74,7 +74,7 @@ new #[Title('Purchase Returns')] class extends Component {
     }
 
     public function rupiah(string|float $value): string
-    {
+    { 
         return ((float) $value < 0 ? '−Rp ' : 'Rp ').number_format(abs((float) $value), 0, ',', '.');
     }
 

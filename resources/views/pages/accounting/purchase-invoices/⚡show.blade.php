@@ -251,7 +251,7 @@ new #[Title('Purchase Invoice')] class extends Component {
 @php($payable = in_array($status, [PurchaseInvoiceStatus::Unpaid, PurchaseInvoiceStatus::PartiallyPaid], true))
 @php($hasPayments = $this->payments->where('status', DocumentStatus::Posted)->isNotEmpty())
 @php($label = 'text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400')
-@php($variance = (float) $inv->price_variance)
+@php($variance = (float) $inv->netPriceVariance())
 
 <section class="w-full max-w-5xl mx-auto">
     <flux:breadcrumbs>
@@ -385,8 +385,8 @@ new #[Title('Purchase Invoice')] class extends Component {
                     @endif
                 </dl>
                 <div class="mt-4 rounded-lg px-3 py-2.5 text-xs {{ abs($variance) < 0.005 ? 'bg-zinc-50 dark:bg-white/5 text-zinc-600 dark:text-zinc-300' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300' }}">
-                    <div class="flex justify-between gap-3"><span>{{ __('Value when received') }}</span><span class="font-data tabular-nums">{{ $this->rupiah($inv->receipt_value) }}</span></div>
-                    <div class="mt-1 flex justify-between gap-3 font-medium"><span>{{ __('Price difference') }}</span><span class="font-data tabular-nums">{{ $variance > 0 ? '+' : '' }}{{ $this->rupiah($inv->price_variance) }}</span></div>
+                    <div class="flex justify-between gap-3"><span>{{ __('Value when received') }}</span><span class="font-data tabular-nums">{{ $this->rupiah($inv->netReceiptValue()) }}</span></div>
+                    <div class="mt-1 flex justify-between gap-3 font-medium"><span>{{ __('Price difference') }}</span><span class="font-data tabular-nums">{{ $variance > 0 ? '+' : '' }}{{ $this->rupiah($inv->netPriceVariance()) }}</span></div>
                 </div>
             </div>
 

@@ -71,12 +71,7 @@ new #[Title('Raw Material Stock')] class extends Component {
             ['path' => request()->url(), 'query' => request()->query()],
         );
     }
-
-    /**
-     * Current, undrawn lots for the materials on this page, oldest first -
-     * the order they'll actually be drawn in (FIFO) the next time stock
-     * moves out.
-     */
+    
     #[Computed]
     public function lots(): Collection
     {

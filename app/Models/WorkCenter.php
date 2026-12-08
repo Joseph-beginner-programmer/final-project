@@ -37,7 +37,7 @@ class WorkCenter extends Model
     {
         return $this->hasMany(OverheadRate::class);
     }
-
+ 
     public function productionFormulas(): HasMany
     {
         return $this->hasMany(ProductionFormula::class);

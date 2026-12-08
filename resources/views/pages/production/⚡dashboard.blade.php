@@ -105,16 +105,6 @@ new #[Title('Production Dashboard')] class extends Component {
     }
 
     #[Computed]
-    public function planVsActual(): Collection
-    {
-        return $this->completed
-            ->sortByDesc(fn ($row) => abs((float) $row['cost_difference']))
-            ->take(10)
-            ->sortByDesc(fn ($row) => (float) $row['cost_difference'])
-            ->values();
-    }
-
-    #[Computed]
     public function onTime(): array
     {
         $total = $this->completed->count();
@@ -178,10 +168,6 @@ new #[Title('Production Dashboard')] class extends Component {
 @php($cardSub = 'mt-0.5 text-xs text-zinc-500 dark:text-zinc-400')
 @php($tileLabel = 'text-xs font-medium text-zinc-500 dark:text-zinc-400')
 @php($tileNote = 'mt-1 text-xs text-zinc-500 dark:text-zinc-400')
-@php($th = 'py-1.5 px-2 text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400')
-@php($td = 'py-1.5 px-2 text-zinc-700 dark:text-zinc-300')
-@php($tdNum = 'py-1.5 px-2 text-right tabular-nums text-zinc-800 dark:text-zinc-200 whitespace-nowrap')
-@php($tableToggle = 'shrink-0 text-xs font-medium text-accent hover:underline underline-offset-2 cursor-pointer')
 @php($key = $period.'-'.$type)
 
 <section class="viz-root w-full max-w-6xl mx-auto">
@@ -436,83 +422,7 @@ new #[Title('Production Dashboard')] class extends Component {
             @endif
         </div>
 
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6 motion-safe:animate-fade-slide-up" style="animation-delay: 100ms;">
-            @php($rows = $this->planVsActual)
-            @php($overCount = $this->completed->where('over_plan', true)->count())
-            <div wire:key="pva-{{ $key }}" class="{{ $card }} min-w-0" x-data="{ table: false }">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="{{ $cardTitle }}">{{ __('Plan vs actual cost per work order') }}</h2>
-                        <p class="{{ $cardSub }}">{{ __('Labor + overhead. :over of :total work orders over plan (cost or material).', ['over' => $overCount, 'total' => $this->completed->count()]) }}</p>
-                    </div>
-                    <button type="button" class="{{ $tableToggle }}" x-on:click="table = ! table" x-text="table ? @js(__('Show chart')) : @js(__('Show table'))"></button>
-                </div>
-                @if ($rows->isEmpty())
-                    <p class="py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No work orders completed in this period.') }}</p>
-                @else
-                    @php($scale = max(1, $rows->max(fn ($r) => max((float) $r['planned_cost'], (float) $r['actual_cost']))))
-                    <div x-show="! table">
-                        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-zinc-600 dark:text-zinc-300">
-                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm" style="background: var(--series-1)"></span>{{ __('Actual') }}</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-0.5 rounded-full bg-zinc-900 dark:bg-white"></span>{{ __('Planned') }}</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm" style="background: var(--div-over)"></span>{{ __('Over plan') }}</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm" style="background: color-mix(in srgb, var(--series-1) 22%, transparent)"></span>{{ __('Under plan') }}</span>
-                        </div>
-                        <div class="mt-3 -mx-2 divide-y divide-zinc-100 dark:divide-white/5">
-                            @foreach ($rows as $row)
-                                @php($wo = $row['result']->workOrder)
-                                @php($planned = (float) $row['planned_cost'])
-                                @php($actual = (float) $row['actual_cost'])
-                                @php($diff = (float) $row['cost_difference'])
-                                <a wire:key="pva-{{ $key }}-{{ $row['result']->id }}" href="{{ route('production.work-orders.show', $wo) }}" wire:navigate class="group block rounded-md px-2 py-2.5 hover:bg-zinc-50 dark:hover:bg-white/[0.03]">
-                                    <div class="flex items-baseline justify-between gap-3">
-                                        <span class="min-w-0 truncate text-xs">
-                                            <span class="font-data font-medium text-accent group-hover:underline underline-offset-2">{{ $wo->wo_number }}</span>
-                                            <span class="text-zinc-600 dark:text-zinc-300">· {{ $wo->product->product_name }}</span>
-                                            @if ($row['materials_over_plan'] > 0)
-                                                <span class="ms-1 inline-flex items-center gap-0.5 text-[10px] text-amber-700 dark:text-amber-400"><flux:icon.cube variant="micro" class="size-3" />{{ __(':count over plan', ['count' => $row['materials_over_plan']]) }}</span>
-                                            @endif
-                                        </span>
-                                        <span class="shrink-0 font-data text-xs tabular-nums whitespace-nowrap">
-                                            <span class="text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($actual) }}</span>
-                                            <span class="ms-1.5 font-semibold {{ $diff > 0 ? 'text-red-700 dark:text-red-400' : ($diff < 0 ? 'text-green-700 dark:text-green-400' : 'text-zinc-500 dark:text-zinc-400') }}">{{ $diff > 0 ? '+' : '' }}{{ $diff == 0 ? __('On plan') : $this->formatRupiah($diff) }}</span>
-                                        </span>
-                                    </div>
-                                    <div class="relative mt-2 h-3" role="img" aria-label="{{ $wo->wo_number }}: {{ __(':actual actual vs :planned planned', ['actual' => $this->formatRupiah($actual), 'planned' => $this->formatRupiah($planned)]) }}">
-                                        <div class="absolute inset-y-0 left-0 rounded-sm" style="width: {{ min($actual, $planned) / $scale * 100 }}%; background: var(--series-1)"></div>
-                                        @if ($actual > $planned)
-                                            <div class="absolute inset-y-0 rounded-e-sm" style="left: {{ $planned / $scale * 100 }}%; width: {{ ($actual - $planned) / $scale * 100 }}%; background: var(--div-over)"></div>
-                                        @elseif ($actual < $planned)
-                                            <div class="absolute inset-y-0 rounded-e-sm" style="left: {{ $actual / $scale * 100 }}%; width: {{ ($planned - $actual) / $scale * 100 }}%; background: color-mix(in srgb, var(--series-1) 22%, transparent)"></div>
-                                        @endif
-                                        <div class="absolute -inset-y-1 w-0.5 rounded-full bg-zinc-900 dark:bg-white" style="left: calc({{ $planned / $scale * 100 }}% - 1px)"></div>
-                                    </div>
-                                </a>
-                            @endforeach
-                        </div>
-                        @if ($this->completed->count() > $rows->count())
-                            <p class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">{{ __('Showing the 10 largest differences of :total.', ['total' => $this->completed->count()]) }}</p>
-                        @endif
-                    </div>
-                    <div x-show="table" x-cloak class="mt-3 overflow-x-auto">
-                        <table class="w-full text-xs">
-                            <thead><tr class="border-b border-zinc-200 dark:border-white/10"><th class="{{ $th }}">{{ __('Work order') }}</th><th class="{{ $th }} text-right">{{ __('Planned') }}</th><th class="{{ $th }} text-right">{{ __('Actual') }}</th><th class="{{ $th }} text-right">{{ __('Difference') }}</th><th class="{{ $th }}">{{ __('Material') }}</th></tr></thead>
-                            <tbody>
-                                @foreach ($this->completed as $row)
-                                    <tr class="border-b border-zinc-100 dark:border-white/5">
-                                        <td class="{{ $td }}">{{ $row['result']->workOrder->wo_number }} · {{ $row['result']->workOrder->product->product_name }}</td>
-                                        <td class="{{ $tdNum }}">{{ $this->formatRupiah($row['planned_cost']) }}</td>
-                                        <td class="{{ $tdNum }}">{{ $this->formatRupiah($row['actual_cost']) }}</td>
-                                        <td class="{{ $tdNum }}">{{ (float) $row['cost_difference'] > 0 ? '+' : '' }}{{ $this->formatRupiah($row['cost_difference']) }}</td>
-                                        <td class="{{ $td }}">{{ $row['materials_over_plan'] > 0 ? __(':count over plan', ['count' => $row['materials_over_plan']]) : __('Within plan') }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-
+        <div class="mt-6 motion-safe:animate-fade-slide-up" style="animation-delay: 100ms;">
             @php($opportunities = $this->draftSalesOpportunities)
             <div wire:key="draft-so-{{ $key }}" class="{{ $card }} min-w-0">
                 <h2 class="{{ $cardTitle }}">{{ __('Draft orders ready to fulfil') }}</h2>

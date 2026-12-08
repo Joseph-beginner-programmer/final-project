@@ -52,7 +52,7 @@ class ResetTransactionsForDemo extends Command
             foreach ($toTruncate as $table) {
                 $this->line('    - '.$table);
             }
-            $this->line('  Also resetting products.current_stock to 0.');
+            $this->line('  Also resetting products.current_stock, safety_stock, and reorder_point to 0.');
 
             return self::SUCCESS;
         }
@@ -67,10 +67,10 @@ class ResetTransactionsForDemo extends Command
         foreach ($toTruncate as $table) {
             DB::table($table)->truncate();
         }
-        DB::table('products')->update(['current_stock' => 0]);
+        DB::table('products')->update(['current_stock' => 0, 'safety_stock' => 0, 'reorder_point' => 0]);
         DB::statement('SET FOREIGN_KEY_CHECKS=1');
 
-        $this->info('Done. Truncated '.$this->plural(count($toTruncate)).' and reset products.current_stock to 0.');
+        $this->info('Done. Truncated '.$this->plural(count($toTruncate)).' and reset products.current_stock, safety_stock, and reorder_point to 0.');
 
         return self::SUCCESS;
     }
