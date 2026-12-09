@@ -155,12 +155,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/purchasing/reports/register/export/{format}', \App\Http\Controllers\Purchasing\ExportPurchaseRegisterController::class)
         ->name('purchasing.reports.register.export');
 
-    Route::livewire('/purchasing/reports/price-variance', 'pages::purchasing.reports.price-variance')
-        ->name('purchasing.reports.price-variance');
-
-    Route::get('/purchasing/reports/price-variance/export/{format}', \App\Http\Controllers\Purchasing\ExportPurchasePriceVarianceController::class)
-        ->name('purchasing.reports.price-variance.export');
-
     Route::livewire('/sales/returns', 'pages::sales.returns.list')
         ->name('sales.returns.list');
 

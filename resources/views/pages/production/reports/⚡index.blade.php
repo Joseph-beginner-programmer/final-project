@@ -52,13 +52,6 @@ new #[Title('Reports')] class extends Component {
                     'description' => __('Every purchase invoice posted in the month, with goods, charges, tax, total, paid and balance per supplier.'),
                     'scope' => __('Per month'),
                 ],
-                [
-                    'route' => 'purchasing.reports.price-variance',
-                    'icon' => 'scale',
-                    'title' => __('Purchase Price Variance Report'),
-                    'description' => __('Where the invoiced price differed from the lot value at receipt, per invoice line, with a summary per supplier.'),
-                    'scope' => __('Per month'),
-                ],
             ] : []),
             ...(Gate::allows('reports.finance') ? [
                 [
