@@ -2,6 +2,7 @@
 
 use App\Enums\Direction;
 use App\Enums\ProductType;
+use App\Models\InventoryLot;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,6 +57,22 @@ new #[Title('Stock')] class extends Component {
         };
 
         return $query->paginate(20);
+    }
+
+    /**
+     * Current, undrawn lots for the products on this page, oldest first -
+     * the order they'll actually be drawn in (FIFO) the next time stock
+     * moves out.
+     */
+    #[Computed]
+    public function lots(): Collection
+    {
+        return InventoryLot::whereIn('product_id', $this->products->pluck('id'))
+            ->where('quantity_remaining', '>', 0)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('product_id');
     }
 
     /**
@@ -154,6 +171,11 @@ new #[Title('Stock')] class extends Component {
                         @else
                             <span class="inline-flex items-center rounded-full border border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/10 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:text-green-400">{{ __('Available') }}</span>
                         @endif
+                        @if (($this->lots[$product->id] ?? collect())->isNotEmpty())
+                            <flux:modal.trigger name="lots-{{ $product->id }}">
+                                <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('Lots') }} ({{ $this->lots[$product->id]->count() }})</button>
+                            </flux:modal.trigger>
+                        @endif
                         @if (($this->movements[$product->id] ?? collect())->isNotEmpty())
                             <flux:modal.trigger name="movements-{{ $product->id }}">
                                 <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('History') }} ({{ $this->movements[$product->id]->count() }})</button>
@@ -167,6 +189,34 @@ new #[Title('Stock')] class extends Component {
         </div>
         <div class="mt-4">{{ $this->products->links() }}</div>
     </div>
+
+    @foreach ($this->products as $product)
+        @continue(($this->lots[$product->id] ?? collect())->isEmpty())
+        <flux:modal name="lots-{{ $product->id }}" class="max-w-lg">
+            <div class="space-y-4">
+                <div>
+                    <flux:heading size="lg">{{ __('Lots') }} · {{ $product->product_name }}</flux:heading>
+                    <flux:subheading>{{ __('Oldest first — drawn in this order (FIFO) the next time stock moves out.') }}</flux:subheading>
+                </div>
+                <div class="rounded-md border border-zinc-200 dark:border-white/10 divide-y divide-zinc-100 dark:divide-white/5">
+                    @foreach ($this->lots[$product->id] as $lot)
+                        <div class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+                            <div>
+                                <p class="font-data text-zinc-800 dark:text-zinc-200">{{ $lot->lot_number }}</p>
+                                <p class="text-zinc-500 dark:text-zinc-400">{{ $lot->received_at->translatedFormat('d M Y') }}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $lot->quantity_remaining) }} {{ $product->unit_of_measure }}</p>
+                                @can('costs.view')
+                                    <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($lot->unit_cost) }}/{{ $product->unit_of_measure }}</p>
+                                @endcan
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </flux:modal>
+    @endforeach
 
     @foreach ($this->products as $product)
         @continue(($this->movements[$product->id] ?? collect())->isEmpty())

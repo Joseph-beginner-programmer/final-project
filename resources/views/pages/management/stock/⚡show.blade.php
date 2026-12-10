@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Direction;
+use App\Models\InventoryLot;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Support\ProductCost;
@@ -16,6 +17,20 @@ new #[Title('Stock')] class extends Component {
     public function mount(): void
     {
         Gate::authorize('management.stock.view');
+    }
+
+    /**
+     * Current, undrawn lots for this product, oldest first - the order
+     * they'll actually be drawn in (FIFO) the next time stock moves out.
+     */
+    #[Computed]
+    public function lots(): Collection
+    {
+        return InventoryLot::where('product_id', $this->product->id)
+            ->where('quantity_remaining', '>', 0)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -159,6 +174,42 @@ new #[Title('Stock')] class extends Component {
     @endcan
 
     <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 80ms;">
+        <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300">{{ __('Lots') }}</h2>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{{ __('Oldest first — drawn in this order (FIFO) the next time stock moves out.') }}</p>
+
+        <div class="mt-3 overflow-x-auto rounded-xl bg-white dark:bg-zinc-900 shadow-lg shadow-zinc-900/10 dark:shadow-black/40">
+            <table class="w-full text-xs border-collapse">
+                <thead>
+                    <tr class="text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-white/5 border-b border-zinc-200 dark:border-white/10">
+                        <th class="py-2 px-3">{{ __('Lot') }}</th>
+                        <th class="py-2 px-3">{{ __('Received') }}</th>
+                        <th class="py-2 px-3 text-right">{{ __('Remaining') }}</th>
+                        @can('costs.view')
+                            <th class="py-2 px-3 text-right">{{ __('Unit cost') }}</th>
+                            <th class="py-2 px-3 text-right">{{ __('Value') }}</th>
+                        @endcan
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($this->lots as $lot)
+                        <tr wire:key="lot-{{ $lot->id }}" class="border-b border-zinc-100 dark:border-white/5 last:border-0">
+                            <td class="py-2.5 px-3 font-data text-zinc-800 dark:text-zinc-200 whitespace-nowrap">{{ $lot->lot_number }}</td>
+                            <td class="py-2.5 px-3 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $lot->received_at->translatedFormat('d M Y') }}</td>
+                            <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap font-medium text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $lot->quantity_remaining) }} {{ $product->unit_of_measure }}</td>
+                            @can('costs.view')
+                                <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $this->formatRupiah($lot->unit_cost) }}</td>
+                                <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $this->formatRupiah($lot->value_remaining) }}</td>
+                            @endcan
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No stock on hand.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="mt-8 motion-safe:animate-fade-slide-up" style="animation-delay: 90ms;">
         <h2 class="text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300">{{ __('Stock Movements') }}</h2>
         <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{{ __('Every inbound and outbound movement, oldest first.') }}</p>
 
