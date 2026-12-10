@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Direction;
 use App\Models\InventoryLot;
 use App\Models\Product;
 use App\Support\ProductCost;
@@ -19,7 +20,11 @@ new #[Title('Stock')] class extends Component {
     #[Computed]
     public function lots(): \Illuminate\Support\Collection
     {
-        return InventoryLot::availableFifo($this->product->id)->get();
+        return InventoryLot::where('product_id', $this->product->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->withSum(['stockMovements as drawn_quantity' => fn ($q) => $q->where('direction', Direction::Out->value)], 'quantity')
+            ->get();
     }
 
     #[Computed]
@@ -145,6 +150,8 @@ new #[Title('Stock')] class extends Component {
                     <tr class="text-left text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-white/5 border-b border-zinc-200 dark:border-white/10">
                         <th class="py-2 px-3">{{ __('Lot') }}</th>
                         <th class="py-2 px-3">{{ __('Received') }}</th>
+                        <th class="py-2 px-3 text-right">{{ __('In') }}</th>
+                        <th class="py-2 px-3 text-right">{{ __('Out') }}</th>
                         <th class="py-2 px-3 text-right">{{ __('Remaining') }}</th>
                         @can('costs.view')
                             <th class="py-2 px-3 text-right">{{ __('Unit cost') }}</th>
@@ -157,6 +164,8 @@ new #[Title('Stock')] class extends Component {
                         <tr wire:key="lot-{{ $lot->id }}" class="border-b border-zinc-100 dark:border-white/5 last:border-0">
                             <td class="py-2.5 px-3 font-data text-zinc-800 dark:text-zinc-200 whitespace-nowrap">{{ $lot->lot_number }}</td>
                             <td class="py-2.5 px-3 whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $lot->received_at->translatedFormat('d M Y') }}</td>
+                            <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $this->formatQuantity((string) $lot->quantity_initial) }} {{ $product->unit_of_measure }}</td>
+                            <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $this->formatQuantity((string) ($lot->drawn_quantity ?? '0')) }} {{ $product->unit_of_measure }}</td>
                             <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap font-medium text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $lot->quantity_remaining) }} {{ $product->unit_of_measure }}</td>
                             @can('costs.view')
                                 <td class="py-2.5 px-3 text-right font-data tabular-nums whitespace-nowrap text-zinc-700 dark:text-zinc-300">{{ $this->formatRupiah($lot->unit_cost) }}</td>
@@ -164,7 +173,7 @@ new #[Title('Stock')] class extends Component {
                             @endcan
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No stock on hand.') }}</td></tr>
+                        <tr><td colspan="7" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No stock on hand.') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

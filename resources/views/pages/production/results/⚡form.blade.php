@@ -72,7 +72,7 @@ new #[Title('Production Result')] class extends Component {
             $this->redirectRoute('production.results.list', navigate: true);
 
             return;
-        } 
+        }
 
         $planned = $workOrder->materials->pluck('quantity_planned', 'product_id')->map(fn ($v) => (string) $v)->all();
 

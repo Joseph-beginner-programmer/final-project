@@ -124,6 +124,9 @@ class PostProductionResultAction
         });
     }
 
+    /**
+     * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
+     */
     public function preview(ProductionResult $result): array
     {
         $result->loadMissing('labors');
@@ -137,6 +140,9 @@ class PostProductionResultAction
         return self::journalPlan($laborCost, bcmul((string) $result->machine_hours, (string) $workOrder->overhead_rate, 2));
     }
 
+    /**
+     * @return list<array{role: ?AccountSystemRole, account_id: ?int, debit: string, credit: string}>
+     */
     public static function journalPlan(string $laborCost, string $overheadCost): array
     {
         return [
@@ -146,6 +152,9 @@ class PostProductionResultAction
         ];
     }
 
+    /**
+     * @param  \Illuminate\Support\Collection<int|string, mixed>  $plannedRates
+     */
     public static function laborRate(\Illuminate\Support\Collection $plannedRates, int $employeeId, \Carbon\CarbonInterface $date): string
     {
         $rate = $plannedRates[$employeeId] ?? null;

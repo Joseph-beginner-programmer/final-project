@@ -89,7 +89,7 @@ new #[Title('Purchase Order Details')] class extends Component {
             ->groupBy('product_id');
     }
 
-    #[Computed]
+    #[Computed] 
     public function newItemOptions(): array
     {
         $onOrder = $this->purchaseOrder->items->pluck('product_id')->all();

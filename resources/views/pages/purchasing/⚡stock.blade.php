@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Direction;
 use App\Models\InventoryLot;
 use App\Models\PurchaseOrder;
 use App\Support\Kpi\PurchasingKpis;
@@ -71,16 +72,21 @@ new #[Title('Raw Material Stock')] class extends Component {
             ['path' => request()->url(), 'query' => request()->query()],
         );
     }
-    
+
+    /**
+     * Current, undrawn lots for the materials on this page, oldest first -
+     * the order they'll actually be drawn in (FIFO) the next time stock
+     * moves out.
+     */
     #[Computed]
     public function lots(): Collection
     {
         $productIds = collect($this->materials->items())->map(fn (array $row) => $row['product']->id);
 
         return InventoryLot::whereIn('product_id', $productIds)
-            ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
             ->orderBy('id')
+            ->withSum(['stockMovements as drawn_quantity' => fn ($q) => $q->where('direction', Direction::Out->value)], 'quantity')
             ->get()
             ->groupBy('product_id');
     }
@@ -202,6 +208,7 @@ new #[Title('Raw Material Stock')] class extends Component {
                             </div>
                             <div class="text-right">
                                 <p class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQty($lot->quantity_remaining) }} {{ $p->unit_of_measure }}</p>
+                                <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ __('In') }} {{ $this->formatQty($lot->quantity_initial) }} · {{ __('Out') }} {{ $this->formatQty($lot->drawn_quantity ?? '0') }}</p>
                                 @can('costs.view')
                                     <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($lot->unit_cost) }}/{{ $p->unit_of_measure }}</p>
                                 @endcan

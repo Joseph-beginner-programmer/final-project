@@ -72,6 +72,9 @@ class ProductionResult extends Model
         return $this->belongsTo(User::class, 'posted_by');
     }
 
+    /**
+     * @return array<int, string>
+     */
     public function usedQuantities(): array
     {
         return $this->materials->groupBy('product_id')
@@ -79,6 +82,9 @@ class ProductionResult extends Model
             ->all();
     }
 
+    /**
+     * @return array<int, string>
+     */
     public function returnedQuantities(): array
     {
         return $this->materials->groupBy('product_id')

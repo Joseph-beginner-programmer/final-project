@@ -87,7 +87,7 @@ class Product extends Model
     /**
      * @return array{id: int, title: string, subtitle: string, meta: ?string, disabled_reason: ?string, badge: array{label: string, class: string}}
      */
-    public function toPickerOption(?string $meta = null, ?string $disabledReason = null): array
+    public function toPickerOption(?string $meta = null, ?string $disabledReason = null): array 
     {
         return [
             'id' => $this->id,

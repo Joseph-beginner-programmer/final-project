@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Direction;
 use App\Enums\ProductType;
 use App\Models\InventoryLot;
 use App\Models\Product;
@@ -86,9 +87,9 @@ new #[Title('Stock')] class extends Component {
     public function lots(): Collection
     {
         return InventoryLot::whereIn('product_id', $this->products->pluck('id'))
-            ->where('quantity_remaining', '>', 0)
             ->orderBy('received_at')
             ->orderBy('id')
+            ->withSum(['stockMovements as drawn_quantity' => fn ($q) => $q->where('direction', Direction::Out->value)], 'quantity')
             ->get()
             ->groupBy('product_id');
     }
@@ -220,6 +221,7 @@ new #[Title('Stock')] class extends Component {
                             </div>
                             <div class="text-right">
                                 <p class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $lot->quantity_remaining) }} {{ $product->unit_of_measure }}</p>
+                                <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ __('In') }} {{ $this->formatQuantity((string) $lot->quantity_initial) }} · {{ __('Out') }} {{ $this->formatQuantity((string) ($lot->drawn_quantity ?? '0')) }}</p>
                                 @can('costs.view')
                                     <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($lot->unit_cost) }}/{{ $product->unit_of_measure }}</p>
                                 @endcan
