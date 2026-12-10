@@ -199,9 +199,9 @@ new #[Title('Raw Material Stock')] class extends Component {
                             <p class="font-data text-xs tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{{ $this->formatQty($row['reorder_point']) }} {{ $p->unit_of_measure }}</p>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="rounded-full border px-2 py-0.5 text-[11px] font-medium {{ $meta['badge'] }}">{{ $meta['label'] }}</span>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
                             @if ($row['status'] === 'below')
                                 @can('create', PurchaseOrder::class)
                                     <a href="{{ route('purchasing.orders.create', $row['single_supplier_id'] ? ['supplier' => $row['single_supplier_id'], 'product' => $p->id] : []) }}" wire:navigate class="shrink-0 text-xs font-medium text-accent hover:underline underline-offset-2">{{ __('Create PO') }}</a>

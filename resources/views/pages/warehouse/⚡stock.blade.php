@@ -211,7 +211,7 @@ new #[Title('Stock')] class extends Component {
                             <p class="font-data text-xs tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{{ $this->formatQuantity((string) $product->reorder_point) }} {{ $product->unit_of_measure }}</p>
                         </div>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         @if ($low)
                             <span class="inline-flex items-center gap-1 rounded-full border border-red-200 dark:border-red-500/20 bg-red-50 dark:bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400">
                                 <flux:icon.exclamation-triangle variant="micro" class="size-3" />{{ __('Below reorder point') }}
@@ -219,16 +219,18 @@ new #[Title('Stock')] class extends Component {
                         @else
                             <span class="inline-flex items-center rounded-full border border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/10 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:text-green-400">{{ __('OK') }}</span>
                         @endif
-                        @if (($this->lots[$product->id] ?? collect())->isNotEmpty())
-                            <flux:modal.trigger name="lots-{{ $product->id }}">
-                                <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('Lots') }} ({{ $this->lots[$product->id]->count() }})</button>
-                            </flux:modal.trigger>
-                        @endif
-                        @if (($this->movements[$product->id] ?? collect())->isNotEmpty())
-                            <flux:modal.trigger name="movements-{{ $product->id }}">
-                                <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('History') }} ({{ $this->movements[$product->id]->count() }})</button>
-                            </flux:modal.trigger>
-                        @endif
+                        <div class="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+                            @if (($this->lots[$product->id] ?? collect())->isNotEmpty())
+                                <flux:modal.trigger name="lots-{{ $product->id }}">
+                                    <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('Lots') }} ({{ $this->lots[$product->id]->count() }})</button>
+                                </flux:modal.trigger>
+                            @endif
+                            @if (($this->movements[$product->id] ?? collect())->isNotEmpty())
+                                <flux:modal.trigger name="movements-{{ $product->id }}">
+                                    <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('History') }} ({{ $this->movements[$product->id]->count() }})</button>
+                                </flux:modal.trigger>
+                            @endif
+                        </div>
                     </div>
                 </div>
             @empty
