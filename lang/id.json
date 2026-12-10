@@ -1549,6 +1549,7 @@
     "Stock age": "Umur stok",
     "Value of stock on hand today by days since it arrived. Old stock is money that is not moving.": "Nilai stok yang ada hari ini menurut lama sejak diterima. Stok lama berarti uang yang tidak berputar.",
     "No stock on hand.": "Tidak ada stok.",
+    "No stock movements yet.": "Belum ada pergerakan stok.",
     "of the value is older than 60 days": "dari nilainya berumur lebih dari 60 hari",
     "Payables aging": "Umur utang",
     "What we still owe suppliers at :date.": "Utang kepada pemasok per :date.",
@@ -1925,5 +1926,7 @@
     "Print invoice": "Cetak faktur",
     "View lots": "Lihat lot",
     "Lots": "Lot",
-    "Oldest first — drawn in this order (FIFO) the next time stock moves out.": "Terlama lebih dulu — diambil dalam urutan ini (FIFO) saat stok berikutnya keluar."
+    "Oldest first — drawn in this order (FIFO) the next time stock moves out.": "Terlama lebih dulu — diambil dalam urutan ini (FIFO) saat stok berikutnya keluar.",
+    "Stock Movements": "Pergerakan Stok",
+    "Every inbound and outbound movement, oldest first.": "Setiap pergerakan masuk dan keluar, dari yang paling lama."
 }

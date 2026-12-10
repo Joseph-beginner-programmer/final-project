@@ -2,8 +2,8 @@
 
 use App\Enums\Direction;
 use App\Enums\ProductType;
-use App\Models\InventoryLot;
 use App\Models\Product;
+use App\Models\StockMovement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -78,19 +78,32 @@ new #[Title('Stock')] class extends Component {
     }
 
     /**
-     * Current, undrawn lots for the products on this page, oldest first -
-     * the order they'll actually be drawn in (FIFO) the next time stock
-     * moves out.
+     * Stock movement history for the products on this page, oldest first -
+     * one row per economic event (not per lot), so a single consumption
+     * that FIFO happened to split across several lots still shows as one
+     * line with its true combined quantity and value.
      */
     #[Computed]
-    public function lots(): Collection
+    public function movements(): Collection
     {
-        return InventoryLot::whereIn('product_id', $this->products->pluck('id'))
-            ->orderBy('received_at')
+        return StockMovement::whereIn('product_id', $this->products->pluck('id'))
+            ->with('inventoryLot')
+            ->orderBy('created_at')
             ->orderBy('id')
-            ->withSum(['stockMovements as drawn_quantity' => fn ($q) => $q->where('direction', Direction::Out->value)], 'quantity')
             ->get()
-            ->groupBy('product_id');
+            ->groupBy('product_id')
+            ->map(fn (Collection $rows) => $rows
+                ->groupBy(fn (StockMovement $m) => $m->reference_type.'|'.$m->reference_id.'|'.$m->direction->value)
+                ->map(fn (Collection $group) => [
+                    'date' => $group->first()->created_at,
+                    'type' => $group->first()->type,
+                    'direction' => $group->first()->direction,
+                    'quantity' => $group->reduce(fn (string $c, StockMovement $m) => bcadd($c, (string) $m->quantity, 2), '0'),
+                    'value' => $group->reduce(fn (string $c, StockMovement $m) => bcadd($c, (string) $m->total_value, 2), '0'),
+                    'lot_numbers' => $group->pluck('inventoryLot.lot_number')->filter()->unique()->implode(', '),
+                ])
+                ->sortBy('date')
+                ->values());
     }
 
     public function formatQuantity(string $quantity): string
@@ -189,9 +202,9 @@ new #[Title('Stock')] class extends Component {
                         @else
                             <span class="inline-flex items-center rounded-full border border-green-200 dark:border-green-500/20 bg-green-50 dark:bg-green-500/10 px-2 py-0.5 text-[11px] font-medium text-green-700 dark:text-green-400">{{ __('OK') }}</span>
                         @endif
-                        @if (($this->lots[$product->id] ?? collect())->isNotEmpty())
-                            <flux:modal.trigger name="lots-{{ $product->id }}">
-                                <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('View lots') }} ({{ $this->lots[$product->id]->count() }})</button>
+                        @if (($this->movements[$product->id] ?? collect())->isNotEmpty())
+                            <flux:modal.trigger name="movements-{{ $product->id }}">
+                                <button type="button" class="shrink-0 text-[11px] font-medium text-accent hover:underline underline-offset-2 cursor-pointer">{{ __('History') }} ({{ $this->movements[$product->id]->count() }})</button>
                             </flux:modal.trigger>
                         @endif
                     </div>
@@ -204,25 +217,27 @@ new #[Title('Stock')] class extends Component {
     </div>
 
     @foreach ($this->products as $product)
-        @continue(($this->lots[$product->id] ?? collect())->isEmpty())
-        <flux:modal name="lots-{{ $product->id }}" class="max-w-lg">
+        @continue(($this->movements[$product->id] ?? collect())->isEmpty())
+        <flux:modal name="movements-{{ $product->id }}" class="max-w-lg">
             <div class="space-y-4">
                 <div>
-                    <flux:heading size="lg">{{ __('Lots') }} · {{ $product->product_name }}</flux:heading>
-                    <flux:subheading>{{ __('Oldest first — drawn in this order (FIFO) the next time stock moves out.') }}</flux:subheading>
+                    <flux:heading size="lg">{{ __('Stock Movements') }} · {{ $product->product_name }}</flux:heading>
+                    <flux:subheading>{{ __('Every inbound and outbound movement, oldest first.') }}</flux:subheading>
                 </div>
                 <div class="rounded-md border border-zinc-200 dark:border-white/10 divide-y divide-zinc-100 dark:divide-white/5">
-                    @foreach ($this->lots[$product->id] as $lot)
+                    @foreach ($this->movements[$product->id] as $movement)
                         <div class="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
                             <div>
-                                <p class="font-data text-zinc-800 dark:text-zinc-200">{{ $lot->lot_number }}</p>
-                                <p class="text-zinc-500 dark:text-zinc-400">{{ $lot->received_at->translatedFormat('d M Y') }}</p>
+                                <p class="text-zinc-800 dark:text-zinc-200">
+                                    <span @class(['font-medium', 'text-green-700 dark:text-green-400' => $movement['direction'] === Direction::In, 'text-red-700 dark:text-red-400' => $movement['direction'] === Direction::Out])>{{ $movement['direction'] === Direction::In ? __('In') : __('Out') }}</span>
+                                    · {{ $movement['type']->label() }}
+                                </p>
+                                <p class="text-zinc-500 dark:text-zinc-400">{{ $movement['date']->translatedFormat('d M Y') }} · {{ __('Lot') }} {{ $movement['lot_numbers'] }}</p>
                             </div>
                             <div class="text-right">
-                                <p class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $lot->quantity_remaining) }} {{ $product->unit_of_measure }}</p>
-                                <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ __('In') }} {{ $this->formatQuantity((string) $lot->quantity_initial) }} · {{ __('Out') }} {{ $this->formatQuantity((string) ($lot->drawn_quantity ?? '0')) }}</p>
+                                <p class="font-data font-medium tabular-nums text-zinc-900 dark:text-white">{{ $this->formatQuantity((string) $movement['quantity']) }} {{ $product->unit_of_measure }}</p>
                                 @can('costs.view')
-                                    <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($lot->unit_cost) }}/{{ $product->unit_of_measure }}</p>
+                                    <p class="font-data text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">{{ $this->formatRupiah($movement['value']) }}</p>
                                 @endcan
                             </div>
                         </div>
